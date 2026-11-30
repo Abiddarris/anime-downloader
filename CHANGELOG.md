@@ -1,4 +1,10 @@
 
+## [0.7.1] - 2026-11-30
+
+### 🐛 Bug Fixes
+
+- Add support for encrypted API response
+
 ## [0.7.0] - 2026-11-09
 
 ### 🚀 Features
