@@ -45,6 +45,7 @@ import io.lindstrom.m3u8.model.MultivariantPlaylist;
 import io.lindstrom.m3u8.model.Variant;
 import io.lindstrom.m3u8.parser.MultivariantPlaylistParser;
 import io.lindstrom.m3u8.parser.ParsingMode;
+import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
@@ -219,11 +220,8 @@ class TryEmbedEpisode extends Episode {
                 throw new AnimeServiceException("HTTP response body is null");
             }
 
-            String apiResponseStr = body.string();
-            log.debug("Received raw JSON response from API: {}", apiResponseStr);
-
             try {
-                ApiResponse apiResponse = responseCreator.constructResponse(apiResponseStr);
+                ApiResponse apiResponse = responseCreator.constructResponse(body.string());
                 if (apiResponse == null) {
                     throw new AnimeServiceException("Failed to parse API response; deserialized object is null");
                 }
@@ -267,6 +265,11 @@ class TryEmbedEpisode extends Episode {
 
         for (TryEmbedQuality quality : tryEmbedServer.getQualities()) {
             try {
+                log.debug(
+                    "Resolving direct link for server: {}, quality: {}",
+                    tryEmbedServer.getInfo().getName(), quality.getName()
+                );
+
                 String directLink = resolveDirectLink(quality);
                 Request request = new Request.Builder()
                     .url(directLink)
@@ -334,7 +337,6 @@ class TryEmbedEpisode extends Episode {
 
     @NonNull
     private String resolveDirectLink(@NonNull TryEmbedQuality quality) throws IOException, AnimeServiceException {
-        log.info("Resolving direct target file path for quality: {}", quality.getName());
         if (quality instanceof DirectQuality directQuality) {
             return directQuality.getLink();
         } else if (!(quality instanceof TokenBasedQuality)) {
@@ -342,8 +344,9 @@ class TryEmbedEpisode extends Episode {
         }
 
         TokenBasedQuality tokenBasedQuality = (TokenBasedQuality) quality;
+        HttpUrl tokenResolutionUrl = TryembedUrls.getTokenResolutionUrl(tokenBasedQuality.getToken());
         Request request = new Request.Builder()
-                .url(TryembedUrls.getTokenResolutionUrl(tokenBasedQuality.getToken()))
+                .url(tokenResolutionUrl)
                 .header("User-Agent", userAgentProvider.getUserAgent())
                 .header("Accept", "*/*")
                 .header("Accept-Language", "en-US,en;q=0.9")
@@ -354,8 +357,13 @@ class TryEmbedEpisode extends Episode {
                 .header("TE", "trailers")
                 .build();
 
+
         return executeRequest(request, response -> {
             String realLink = response.header("Location");
+            if (realLink == null) {
+                return tokenResolutionUrl.toString();
+            }
+
             log.debug("Resolved direct mirror stream link: {}", realLink);
 
             return realLink;

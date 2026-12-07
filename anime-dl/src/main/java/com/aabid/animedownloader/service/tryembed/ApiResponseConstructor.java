@@ -15,6 +15,8 @@ import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 import org.jspecify.annotations.NonNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -22,6 +24,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 class ApiResponseConstructor {
 
+    private static final Logger log = LoggerFactory.getLogger(ApiResponseConstructor.class);
     private static final ObjectMapper mapper = new ObjectMapper();
 
     private byte[] key;
@@ -34,6 +37,7 @@ class ApiResponseConstructor {
     ApiResponse constructResponse(@NonNull String jsonStr) throws IOException {
         JsonNode tree = mapper.readTree(jsonStr);
         if (isPlainText(tree)) {
+            log.debug("Received plain text response from API: {}", jsonStr);
             return mapper.treeToValue(tree, ApiResponse.class);
         }
 
@@ -48,6 +52,8 @@ class ApiResponseConstructor {
             byte[] decryptedBytes = cipher.doFinal(encryptedData);
 
             String json = new String(decryptedBytes, StandardCharsets.UTF_8);
+            log.debug("Decrypted API response: {}", json);
+
             JsonNode result = mapper.readTree(json);
 
             if (tree.has("embedNonce") && !result.has("embedNonce")) {
