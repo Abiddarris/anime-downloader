@@ -15,6 +15,7 @@
  */
 package com.aabid.animedownloader.service.tryembed;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -37,6 +38,8 @@ import com.aabid.animedownloader.anime.ServerInfo;
 import com.aabid.animedownloader.anime.StreamType;
 import com.aabid.animedownloader.net.UserAgentProvider;
 import com.aabid.animedownloader.service.tryembed.ApiResponse.Provider;
+import com.abiddarris.common.stream.NullOutputStream;
+import com.abiddarris.common.utils.Hash;
 
 import io.lindstrom.m3u8.model.MultivariantPlaylist;
 import io.lindstrom.m3u8.model.Variant;
@@ -96,10 +99,16 @@ class TryEmbedEpisode extends Episode {
         this.source = TryembedUrls.getEpisodeUrl(animeId, episode).toString();
         this.nonceManager = new NonceManager();
 
-        String[] preBootstrapVariables = doPrebootstrap();
-        this.responseCreator = new ApiResponseConstructor(preBootstrapVariables[1]);
+        BootstrapVariables bootstrapVariables = doPrebootstrap();
+        log.debug(
+            "Successfully fetched bootstrap variables: POW_PRE={}, POW_BITS={}, BOOTSTRAP_TICKET={}, TE_KEY={}",
+            bootstrapVariables.getPowPre(), bootstrapVariables.getPowBits(),
+            bootstrapVariables.getBootstrapTicket(), bootstrapVariables.getTeKey()
+        );
 
-        bootstrap(preBootstrapVariables[0]);
+        this.responseCreator = new ApiResponseConstructor(bootstrapVariables.getTeKey());
+
+        bootstrap(bootstrapVariables);
 
         ApiResponse response = fetchEpisodeData("beta");
 
@@ -108,7 +117,7 @@ class TryEmbedEpisode extends Episode {
         this.readyServer = EpisodeConstructor.getReadyServer(this.servers, response);
 	}
 
-    private String[] doPrebootstrap() throws IOException, AnimeServiceException {
+    private BootstrapVariables doPrebootstrap() throws IOException, AnimeServiceException {
         Request request = new Request.Builder()
                 .url(source)
                 .addHeader("User-Agent", userAgentProvider.getUserAgent())
@@ -116,30 +125,40 @@ class TryEmbedEpisode extends Episode {
 
         log.debug("Fetching cookies, te key, and bootstrap ticket from: {}", source);
 
+
         return executeRequest(request, response -> {
             String page = response.body().string();
-            int bootstrapTicketIndex = page.indexOf("window.BOOTSTRAP_TICKET=\"");
-            int ticketIndex = bootstrapTicketIndex + "window.BOOTSTRAP_TICKET=\"".length();
-            String bootstrapTicket = page.substring(ticketIndex, page.indexOf('"', ticketIndex));
+            String ticket = HTMLParser.requiredVariableDefinition(page, HTMLParser.BOOTSTRAP_TICKET);
+            String teKey = Hash.createHashingFrom(new ByteArrayInputStream(ticket.getBytes()), new NullOutputStream());
 
-            int teKeyDefIndex = page.indexOf("window.__TE_KEY=\"");
-            int teKeyIndex = teKeyDefIndex + "window.__TE_KEY=\"".length();
-            String teKey = page.substring(teKeyIndex, page.indexOf('"', teKeyIndex));
-
-            log.debug("Successfully updated cookies,  te key, and bootstrap ticket.");
-            return new String[] {bootstrapTicket, teKey};
+            return new BootstrapVariables(
+                ticket, teKey,
+                HTMLParser.requiredVariableDefinition(page, HTMLParser.POW_PRE),
+                HTMLParser.requiredVariableDefinitionAsInt(page, HTMLParser.POW_BITS)
+            );
         });
     }
 
     @NonNull
-    private ApiResponse bootstrap(@NonNull String ticket) throws IOException, AnimeServiceException {
-        log.debug("Initializing bootstrap process with ticket: {}", ticket);
+    private ApiResponse bootstrap(@NonNull BootstrapVariables variables) throws IOException, AnimeServiceException {
+        log.debug("Initializing bootstrap process with variables: {}", variables);
+
+        long powSolution = 0;
+        try (PoWHelper powHelper = new PoWHelper(variables.getPowPre(), variables.getPowBits())) {
+            powSolution = powHelper.solve(50000);
+            if (powSolution == -1) {
+                throw new AnimeServiceException("Failed to solve proof-of-work challenge within timeout");
+            }
+            log.debug("Successfully solved proof-of-work challenge: {}", powSolution);
+        }
 
         Request request = new Request.Builder()
                 .post(RequestBody.create(new byte[0]))
                 .url(TryembedUrls.getBootstrapUrl())
                 .addHeader("User-Agent", userAgentProvider.getUserAgent())
-                .addHeader("X-TryEmbed-Bootstrap", ticket)
+                .addHeader("X-TryEmbed-Bootstrap", variables.getBootstrapTicket())
+                .addHeader("X-TryEmbed-Env", getEnvSignals())
+                .addHeader("X-TryEmbed-Pow", String.valueOf(powSolution))
                 .addHeader("Referer", source)
                 .addHeader("Sec-Fetch-Dest", "empty")
                 .addHeader("Sec-Fetch-Mode", "cors")
@@ -168,6 +187,10 @@ class TryEmbedEpisode extends Episode {
                 throw new AnimeServiceException("Failed to deserialize bootstrap response JSON", e);
             }
         });
+    }
+
+    private static String getEnvSignals() {
+        return "{\"wd\":false,\"pl\":6,\"lg\":2,\"hc\":4}";
     }
 
     @SuppressWarnings("unused")
