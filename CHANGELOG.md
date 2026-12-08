@@ -1,4 +1,11 @@
 
+## [0.7.2] - 2026-12-08
+
+### 🐛 Bug Fixes
+
+- Add support for PoW
+- Add support for token resolution without redirection
+
 ## [0.7.1] - 2026-11-30
 
 ### 🐛 Bug Fixes
