@@ -56,7 +56,7 @@ class ProgressParserStreamConsumer implements StreamConsumer {
         String data;
         Progress progress = null;
         while ((data = reader.readLine()) != null) {
-            log.debug("Yt-dlp output: {}", data);
+            log.trace("Yt-dlp output: {}", data);
 
             Matcher matcher = PROGRESS_PATTERN.matcher(data);
             if (!matcher.find()) {
