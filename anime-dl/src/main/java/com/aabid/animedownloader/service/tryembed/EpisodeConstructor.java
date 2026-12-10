@@ -17,20 +17,27 @@ package com.aabid.animedownloader.service.tryembed;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Predicate;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import com.aabid.animedownloader.anime.AnimeNotFoundException;
+import com.aabid.animedownloader.anime.Caption;
 import com.aabid.animedownloader.anime.EpisodeInfo;
-import com.aabid.animedownloader.anime.Quality;
 import com.aabid.animedownloader.anime.Server;
 import com.aabid.animedownloader.anime.ServerException;
 import com.aabid.animedownloader.anime.ServerInfo;
+import com.aabid.animedownloader.anime.StreamType;
 import com.aabid.animedownloader.service.tryembed.ApiResponse.Provider;
 import com.aabid.animedownloader.service.tryembed.ApiResponse.StreamQuality;
 
-class ApiResponseParser {
+class EpisodeConstructor {
+
+    private static final Logger log = LoggerFactory.getLogger(EpisodeConstructor.class);
 
     @NonNull
     static EpisodeInfo createEpisodeInfo(@NonNull ApiResponse response) throws AnimeNotFoundException {
@@ -51,7 +58,7 @@ class ApiResponseParser {
     @NonNull
     static List<ServerInfo> createServers(List<Provider> providers) {
         return providers.stream()
-            .map(ApiResponseParser::createServer)
+            .map(EpisodeConstructor::createServer)
             .toList();
     }
 
@@ -70,42 +77,55 @@ class ApiResponseParser {
             case IDLE -> {
                 throw new ServerException("Server '" + server.getId() + "' is not ready (Unexpected IDLE status)");
             }
-            case READY -> new Server(server, createQualities(provider.qualities));
+            case READY -> new TryEmbedServer(
+                server, createQualities(provider.qualities),
+                getStreamType(provider.type), createCaptions(provider.captions)
+            );
         };
     }
 
+    private static @NonNull StreamType getStreamType(@Nullable String type) {
+        if (type == null) {
+            return StreamType.UNKNOWN;
+        }
+
+        if (type.equalsIgnoreCase("hls")) {
+            return StreamType.HLS;
+        } else if (type.equalsIgnoreCase("mp4")) {
+            return StreamType.MP4;
+        } else {
+            return StreamType.UNKNOWN;
+        }
+    }
+
     @NonNull
-    private static List<Quality> createQualities(@NonNull List<StreamQuality> qualities) {
-        return qualities.stream()
-                .map(ApiResponseParser::createQuality)
+    private static List<@NonNull Caption> createCaptions(@NonNull List<ApiResponse.Caption> captions) {
+        return captions.stream()
+                .map(EpisodeConstructor::createCaption)
                 .toList();
     }
 
     @NonNull
-    private static Quality createQuality(@NonNull StreamQuality quality) {
-        String name = getStandarizedName(quality);
-        if (quality.token == null && quality.fallbackToken == null) {
-            return new DirectQuality(name, quality.directUrl);
-        }
-        return new TokenBasedQuality(name, quality.token, quality.fallbackToken);
+    private static Caption createCaption(ApiResponse.Caption caption) {
+        return new Caption(
+            caption.label, caption.lang, caption.url, caption.format
+        );
     }
 
     @NonNull
-    private static String getStandarizedName(@NonNull StreamQuality quality) {
-        if (quality.name.equals("Default")) {
-            return quality.name;
-        }
+    private static List<TryEmbedQuality> createQualities(@NonNull List<StreamQuality> qualities) {
+        return qualities.stream()
+                .map(EpisodeConstructor::createQuality)
+                .filter(Predicate.not(Objects::isNull))
+                .toList();
+    }
 
-        if (quality.name.endsWith("p")) {
-            return quality.name;
+    @Nullable
+    private static TryEmbedQuality createQuality(@NonNull StreamQuality quality) {
+        if (quality.token == null && quality.fallbackToken == null) {
+            return new DirectQuality(quality.name, quality.directUrl);
         }
-
-        int end = quality.name.indexOf("p");
-        if (end == -1) {
-            throw new IllegalStateException("Unknown resolution name");
-        }
-
-        return quality.name.substring(0, end + 1);
+        return new TokenBasedQuality(quality.name, quality.token, quality.fallbackToken);
     }
 
     @Nullable

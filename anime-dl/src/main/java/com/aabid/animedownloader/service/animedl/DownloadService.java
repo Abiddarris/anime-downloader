@@ -19,11 +19,7 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.TreeMap;
 
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
@@ -31,23 +27,18 @@ import org.slf4j.LoggerFactory;
 
 import com.aabid.animedownloader.anime.AnimeService;
 import com.aabid.animedownloader.anime.AnimeServiceException;
+import com.aabid.animedownloader.anime.Caption;
 import com.aabid.animedownloader.anime.Episode;
 import com.aabid.animedownloader.anime.EpisodeInfo;
 import com.aabid.animedownloader.anime.Quality;
 import com.aabid.animedownloader.anime.Server;
-import com.aabid.animedownloader.anime.ServerException;
-import com.aabid.animedownloader.anime.ServerInfo;
 import com.aabid.animedownloader.net.UserAgentProvider;
-import com.aabid.animedownloader.service.anilist.AnilistService;
-import com.aabid.animedownloader.service.anilist.AnimeMetadata;
 import com.aabid.animedownloader.service.ytdlp.DownloadConfiguration;
 import com.aabid.animedownloader.service.ytdlp.HttpException;
 import com.aabid.animedownloader.service.ytdlp.Retries;
 import com.aabid.animedownloader.service.ytdlp.YtDlp;
 import com.aabid.animedownloader.service.ytdlp.YtDlpInvocationException;
-import com.aabid.animedownloader.utils.format.NewFormatter;
-import com.google.common.collect.ListMultimap;
-import com.google.common.collect.Multimaps;
+import com.google.common.io.Files;
 
 public class DownloadService {
 
@@ -61,14 +52,11 @@ public class DownloadService {
 
     private @NonNull UserAgentProvider userAgentProvider;
 
-    private @NonNull AnilistService anilistService;
-
     public DownloadService(@NonNull ProgramServices services) {
         this.source = services.getSource();
         this.ytDlpService = services.getYtDlpService();
         this.out = services.getOut();
         this.userAgentProvider = services.getUserAgentProvider();
-        this.anilistService = services.getAnilistService();
     }
 
     public void download(DownloadRequest request) throws IOException, AnimeServiceException, YtDlpInvocationException,
@@ -89,29 +77,48 @@ public class DownloadService {
         log.debug("Using quality: {}", quality);
         out.printf("Resolving stream link for '%s'%n", quality.getName());
 
-        String link = episode.resolveQuality(quality);
+        String link = quality.getLink();
 
         out.printf(
             "Fetching anime metadata for %d (AniList ID)%n",
             request.getEpisodeId(), request.getAnimeId()
         );
 
-        AnimeMetadata metadata = anilistService.getMetadata(request.getAnimeId());
-        String output = getOutputName(
-            request.getFormatter(), episodeInfo,
-            selection.getServerInfo(), quality, metadata
-        );
+        String output = request.getOutputNameGenerator().generate(episodeInfo, selection);
 
         out.println("Passing stream link to yt-dlp for download");
 
-        if (!request.isSimulate()) {
-            invokeYtDlp(request, link, Path.of(output));
+        if (request.isSimulate()) {
+            return;
         }
+
+        Path video = invokeYtDlp(request, link, Path.of(output));
+        downloadSubtitle(episode, selection.getServer(), video);
     }
 
+    private void downloadSubtitle(@NonNull Episode episode, @NonNull Server server, @NonNull Path video)
+            throws IOException, AnimeServiceException {
+        List<@NonNull Caption> captions = server.getCaptions();
+        if (captions.isEmpty()) {
+            log.debug("No subtitle available");
+            return;
+        }
 
+        out.println("Downloading subtitle...");
+        for (Caption caption : captions) {
+            String name = Files.getNameWithoutExtension(video.toString()) +
+                "." + caption.getId() + "." + caption.getFormat();
+            Path dest = video.resolveSibling(name);
 
-    private void invokeYtDlp(DownloadRequest request, String url, Path dest) throws IOException, YtDlpInvocationException,
+            byte[] data = episode.downloadCaption(caption);
+
+            log.debug("Writing {} subs to {}", caption.getName(), dest);
+            java.nio.file.Files.write(dest, data);
+        }
+
+    }
+
+    private Path invokeYtDlp(DownloadRequest request, String url, Path dest) throws IOException, YtDlpInvocationException,
              InterruptedException, HttpException {
         List<String> headers = new ArrayList<>();
         headers.add("User-Agent: " + userAgentProvider.getUserAgent());
@@ -134,28 +141,8 @@ public class DownloadService {
             .build();
 
         DownloadProgressPrinter printer = new DownloadProgressPrinter(out);
-        ytDlpService.download(configuration, url, dest, printer);
+        return ytDlpService.download(configuration, url, dest, printer);
     }
 
-    private String getOutputName(@NonNull NewFormatter formatter, @NonNull EpisodeInfo episodeInfo,
-                                 @NonNull ServerInfo serverInfo, @NonNull Quality quality,
-                                @NonNull AnimeMetadata animeMetadata) {
-        Map<String, Object> metadata = new HashMap<>();
-        metadata.put("id", episodeInfo.getAnilistId());
-        metadata.put("episode", episodeInfo.getEpisode());
-        metadata.put("anime_title", animeMetadata.getRomajiTitle());
-        metadata.put("english_anime_title", animeMetadata.getEnglishTitle());
-        metadata.put("native_anime_title", animeMetadata.getNativeTitle());
-        metadata.put("tryembed_anime_title", episodeInfo.getAnimeTitle());
-        metadata.put("ext", "%(ext)s");
-        metadata.put("server_name", serverInfo.getName());
-        metadata.put("server_id", serverInfo.getId());
-        metadata.put("quality", quality.getName());
-
-        String output = formatter.format(metadata);
-        log.debug("Output filename: {}", output);
-
-        return output;
-    }
 
 }
