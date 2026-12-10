@@ -11,7 +11,7 @@ plugins {
     id 'com.github.jk1.dependency-license-report' version '3.1.4'
 }
 
-version = "0.6.3"
+version = "0.7.2"
 
 jar {
     manifest {
@@ -29,14 +29,18 @@ dependencies {
     implementation "com.squareup.okhttp3:okhttp:5.4.0"
     implementation "com.squareup.okhttp3:okhttp-urlconnection:5.4.0"
     implementation "com.squareup.okhttp3:logging-interceptor:5.4.0"
-    implementation "tools.jackson.core:jackson-core:3.2.1"
     implementation "tools.jackson.core:jackson-databind:3.2.3"
+    implementation "tools.jackson.core:jackson-core:3.2.3"
     implementation "info.picocli:picocli:4.7.7"
     implementation "org.slf4j:slf4j-api:2.0.18"
     implementation 'ch.qos.logback:logback-classic:1.6.1'
+    implementation 'io.lindstrom:m3u8-parser:0.30'
     implementation "com.github.Abiddarris:Common-Library:0.1.0"
-
+    implementation "io.roastedroot:quickjs4j:0.1.1"
     implementation libs.guava
+
+    compileOnly "io.roastedroot:quickjs4j-annotations:0.1.1"
+    annotationProcessor "io.roastedroot:quickjs4j-processor:0.1.1"
 }
 
 java {

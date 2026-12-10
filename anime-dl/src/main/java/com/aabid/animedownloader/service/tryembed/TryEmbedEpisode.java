@@ -15,7 +15,9 @@
  */
 package com.aabid.animedownloader.service.tryembed;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -33,9 +35,17 @@ import com.aabid.animedownloader.anime.EpisodeInfo;
 import com.aabid.animedownloader.anime.Quality;
 import com.aabid.animedownloader.anime.Server;
 import com.aabid.animedownloader.anime.ServerInfo;
+import com.aabid.animedownloader.anime.StreamType;
 import com.aabid.animedownloader.net.UserAgentProvider;
 import com.aabid.animedownloader.service.tryembed.ApiResponse.Provider;
+import com.abiddarris.common.stream.NullOutputStream;
+import com.abiddarris.common.utils.Hash;
 
+import io.lindstrom.m3u8.model.MultivariantPlaylist;
+import io.lindstrom.m3u8.model.Variant;
+import io.lindstrom.m3u8.parser.MultivariantPlaylistParser;
+import io.lindstrom.m3u8.parser.ParsingMode;
+import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
@@ -73,6 +83,9 @@ class TryEmbedEpisode extends Episode {
     @NonNull
     private NonceManager nonceManager;
 
+    @NonNull
+    private ApiResponseConstructor responseCreator;
+
     private int animeId;
     private int episode;
 
@@ -87,43 +100,66 @@ class TryEmbedEpisode extends Episode {
         this.source = TryembedUrls.getEpisodeUrl(animeId, episode).toString();
         this.nonceManager = new NonceManager();
 
-        String bootstrapTicket = fetchCookiesAndBootstrapTicket();
-        ApiResponse response = bootstrap(bootstrapTicket);
+        BootstrapVariables bootstrapVariables = doPrebootstrap();
+        log.debug(
+            "Successfully fetched bootstrap variables: POW_PRE={}, POW_BITS={}, BOOTSTRAP_TICKET={}, TE_KEY={}",
+            bootstrapVariables.getPowPre(), bootstrapVariables.getPowBits(),
+            bootstrapVariables.getBootstrapTicket(), bootstrapVariables.getTeKey()
+        );
 
-        this.info = ApiResponseParser.createEpisodeInfo(response);
-        this.servers = ApiResponseParser.createServers(response.providers);
-        this.readyServer = ApiResponseParser.getReadyServer(this.servers, response);
+        this.responseCreator = new ApiResponseConstructor(bootstrapVariables.getTeKey());
+
+        bootstrap(bootstrapVariables);
+
+        ApiResponse response = fetchEpisodeData("beta");
+
+        this.info = EpisodeConstructor.createEpisodeInfo(response);
+        this.servers = EpisodeConstructor.createServers(response.providers);
+        this.readyServer = EpisodeConstructor.getReadyServer(this.servers, response);
 	}
 
-    private String fetchCookiesAndBootstrapTicket() throws IOException, AnimeServiceException {
+    private BootstrapVariables doPrebootstrap() throws IOException, AnimeServiceException {
         Request request = new Request.Builder()
                 .url(source)
                 .addHeader("User-Agent", userAgentProvider.getUserAgent())
                 .build();
 
-        log.debug("Fetching cookies and bootstrap ticket from: {}", source);
+        log.debug("Fetching cookies, te key, and bootstrap ticket from: {}", source);
+
 
         return executeRequest(request, response -> {
             String page = response.body().string();
-            int bootstrapTicketIndex = page.indexOf("window.BOOTSTRAP_TICKET=\"");
-            int ticketIndex = bootstrapTicketIndex + "window.BOOTSTRAP_TICKET=\"".length();
+            String ticket = HTMLParser.requiredVariableDefinition(page, HTMLParser.BOOTSTRAP_TICKET);
+            String teKey = Hash.createHashingFrom(new ByteArrayInputStream(ticket.getBytes()), new NullOutputStream());
 
-            String bootstrapTicket = page.substring(ticketIndex, page.indexOf('"', ticketIndex));
-
-            log.debug("Successfully updated cookies and bootstrap ticket.");
-            return bootstrapTicket;
+            return new BootstrapVariables(
+                ticket, teKey,
+                HTMLParser.requiredVariableDefinition(page, HTMLParser.POW_PRE),
+                HTMLParser.requiredVariableDefinitionAsInt(page, HTMLParser.POW_BITS)
+            );
         });
     }
 
     @NonNull
-    private ApiResponse bootstrap(@NonNull String ticket) throws IOException, AnimeServiceException {
-        log.debug("Initializing bootstrap process with ticket: {}", ticket);
+    private ApiResponse bootstrap(@NonNull BootstrapVariables variables) throws IOException, AnimeServiceException {
+        log.debug("Initializing bootstrap process with variables: {}", variables);
+
+        long powSolution = 0;
+        try (PoWHelper powHelper = new PoWHelper(variables.getPowPre(), variables.getPowBits())) {
+            powSolution = powHelper.solve(50000);
+            if (powSolution == -1) {
+                throw new AnimeServiceException("Failed to solve proof-of-work challenge within timeout");
+            }
+            log.debug("Successfully solved proof-of-work challenge: {}", powSolution);
+        }
 
         Request request = new Request.Builder()
                 .post(RequestBody.create(new byte[0]))
                 .url(TryembedUrls.getBootstrapUrl())
                 .addHeader("User-Agent", userAgentProvider.getUserAgent())
-                .addHeader("X-TryEmbed-Bootstrap", ticket)
+                .addHeader("X-TryEmbed-Bootstrap", variables.getBootstrapTicket())
+                .addHeader("X-TryEmbed-Env", getEnvSignals())
+                .addHeader("X-TryEmbed-Pow", String.valueOf(powSolution))
                 .addHeader("Referer", source)
                 .addHeader("Sec-Fetch-Dest", "empty")
                 .addHeader("Sec-Fetch-Mode", "cors")
@@ -141,7 +177,7 @@ class TryEmbedEpisode extends Episode {
             log.debug("Received raw JSON response from bootstrap: {}", bootstrapResponseStr);
 
             try {
-                ApiResponse apiResponse = mapper.readValue(bootstrapResponseStr, ApiResponse.class);
+                ApiResponse apiResponse = responseCreator.constructResponse(bootstrapResponseStr);
                 if (apiResponse == null) {
                     throw new AnimeServiceException("Failed to parse bootstrap response; deserialized object is null");
                 }
@@ -152,6 +188,10 @@ class TryEmbedEpisode extends Episode {
                 throw new AnimeServiceException("Failed to deserialize bootstrap response JSON", e);
             }
         });
+    }
+
+    private static String getEnvSignals() {
+        return "{\"wd\":false,\"pl\":6,\"lg\":2,\"hc\":4}";
     }
 
     @SuppressWarnings("unused")
@@ -180,11 +220,8 @@ class TryEmbedEpisode extends Episode {
                 throw new AnimeServiceException("HTTP response body is null");
             }
 
-            String apiResponseStr = body.string();
-            log.debug("Received raw JSON response from API: {}", apiResponseStr);
-
             try {
-                ApiResponse apiResponse = mapper.readValue(apiResponseStr, ApiResponse.class);
+                ApiResponse apiResponse = responseCreator.constructResponse(body.string());
                 if (apiResponse == null) {
                     throw new AnimeServiceException("Failed to parse API response; deserialized object is null");
                 }
@@ -198,9 +235,108 @@ class TryEmbedEpisode extends Episode {
     }
 
     @Override
+    public @NonNull List<@NonNull Quality> resolveQualities(Server server) throws IOException, AnimeServiceException {
+        if (!(server instanceof TryEmbedServer)) {
+            throw new IllegalArgumentException("Server must be an instance of TryEmbedServer");
+        }
+
+        List<@NonNull Quality> qualities = new ArrayList<>();
+        TryEmbedServer tryEmbedServer = (TryEmbedServer) server;
+
+        if (tryEmbedServer.getType() == StreamType.UNKNOWN) {
+            log.warn("Unsupported stream type for server {}", tryEmbedServer.getInfo().getName());
+            return qualities;
+        }
+
+        if (tryEmbedServer.getType() == StreamType.MP4) {
+            for (TryEmbedQuality quality : tryEmbedServer.getQualities()) {
+                try {
+                    String directLink = resolveDirectLink(quality);
+                    qualities.add(new Quality(
+                        quality.getName(), tryEmbedServer.getType(),
+                        parseResolutionFromName(quality.getName()), directLink
+                    ));
+                } catch (IOException | AnimeServiceException e) {
+                    log.error("Failed to resolve direct link for quality: {}", quality.getName(), e);
+                }
+            }
+            return qualities;
+        }
+
+        for (TryEmbedQuality quality : tryEmbedServer.getQualities()) {
+            try {
+                log.debug(
+                    "Resolving direct link for server: {}, quality: {}",
+                    tryEmbedServer.getInfo().getName(), quality.getName()
+                );
+
+                String directLink = resolveDirectLink(quality);
+                Request request = new Request.Builder()
+                    .url(directLink)
+                    .header("User-Agent", userAgentProvider.getUserAgent())
+                    .header("Accept", "*/*")
+                    .header("Accept-Language", "en-US,en;q=0.9")
+                    .header("Referer", source)
+                    .header("Sec-Fetch-Dest", "empty")
+                    .header("Sec-Fetch-Mode", "cors")
+                    .header("Sec-Fetch-Site", "same-origin")
+                    .header("TE", "trailers")
+                    .build();
+
+                String m3u8 = executeRequest(request, response -> {
+                    ResponseBody body = response.body();
+                    if (body == null) {
+                        throw new AnimeServiceException("response body is null.");
+                    }
+
+                    return body.string();
+                });
+
+                if (!isMasterPlaylist(m3u8)) {
+                    qualities.add(new Quality(
+                        quality.getName(), tryEmbedServer.getType(),
+                        parseResolutionFromName(quality.getName()), directLink
+                    ));
+                    continue;
+                }
+
+                MultivariantPlaylistParser masterParser = new MultivariantPlaylistParser(ParsingMode.LENIENT);
+                MultivariantPlaylist master = masterParser.readPlaylist(m3u8);
+
+                for (Variant variant : master.variants()) {
+                    qualities.add(new Quality(
+                        variant.resolution().get().height() + "p",
+                        tryEmbedServer.getType(),
+                        variant.resolution().get().height(), TryembedUrls.resolveURL(variant.uri()).toString()
+                    ));
+                }
+            } catch (IOException | AnimeServiceException e) {
+                log.debug("Failed to resolve direct link for quality: {}", quality.getName(), e);
+            }
+        }
+        return qualities;
+    }
+
+    private static boolean isMasterPlaylist(@NonNull String content) {
+        return content.contains("#EXT-X-STREAM-INF");
+    }
+
+    private static int parseResolutionFromName(@NonNull String name) {
+        if (name.endsWith("p")) {
+            name = name.substring(0, name.length() - 1);
+        }
+
+        try {
+            return Integer.parseInt(name);
+        } catch (NumberFormatException e) {
+            log.warn("Failed to parse resolution from stream name {}", name);
+            return -1;
+        }
+    }
+
+
     @NonNull
-    public String resolveQuality(Quality quality) throws IOException, AnimeServiceException {
-        log.info("Resolving direct target file path for quality: {}", quality.getName());
+    private String resolveDirectLink(@NonNull TryEmbedQuality quality) throws IOException, AnimeServiceException {
         if (quality instanceof DirectQuality directQuality) {
             return directQuality.getLink();
         } else if (!(quality instanceof TokenBasedQuality)) {
@@ -208,8 +344,9 @@ class TryEmbedEpisode extends Episode {
         }
 
         TokenBasedQuality tokenBasedQuality = (TokenBasedQuality) quality;
+        HttpUrl tokenResolutionUrl = TryembedUrls.getTokenResolutionUrl(tokenBasedQuality.getToken());
         Request request = new Request.Builder()
-                .url(TryembedUrls.getTokenResolutionUrl(tokenBasedQuality.getToken()))
+                .url(tokenResolutionUrl)
                 .header("User-Agent", userAgentProvider.getUserAgent())
                 .header("Accept", "*/*")
                 .header("Accept-Language", "en-US,en;q=0.9")
@@ -220,8 +357,13 @@ class TryEmbedEpisode extends Episode {
                 .header("TE", "trailers")
                 .build();
 
+
         return executeRequest(request, response -> {
             String realLink = response.header("Location");
+            if (realLink == null) {
+                return tokenResolutionUrl.toString();
+            }
+
             log.debug("Resolved direct mirror stream link: {}", realLink);
 
             return realLink;
@@ -326,6 +468,6 @@ class TryEmbedEpisode extends Episode {
                 .findFirst()
                 .get();
 
-        return ApiResponseParser.createServer(info, provider);
+        return EpisodeConstructor.createServer(info, provider);
     }
 }

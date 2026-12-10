@@ -1,4 +1,27 @@
 
+## [0.7.2] - 2026-12-08
+
+### 🐛 Bug Fixes
+
+- Add support for PoW
+- Add support for token resolution without redirection
+
+## [0.7.1] - 2026-11-30
+
+### 🐛 Bug Fixes
+
+- Add support for encrypted API response
+
+## [0.7.0] - 2026-11-09
+
+### 🚀 Features
+
+- Add support for splitting automatic resolution into multiple resolutions
+
+### 💼 Other
+
+- Ensure the output is printed after all error and warning messages in the info subcommand have been displayed.
+
 ## [0.6.3] - 2026-11-07
 
 ### 🐛 Bug Fixes
