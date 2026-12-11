@@ -1,4 +1,12 @@
 
+## [0.7.3] - 2026-12-11
+
+### 🐛 Bug Fixes
+
+- Optimize PoW solving process with batch processing and logging
+- Change log level from debug to trace for yt-dlp output
+- Update logger pattern to remove length restriction on logger name
+
 ## [0.7.2] - 2026-12-08
 
 ### 🐛 Bug Fixes
