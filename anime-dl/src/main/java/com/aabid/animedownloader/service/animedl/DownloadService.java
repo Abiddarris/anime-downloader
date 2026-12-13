@@ -18,9 +18,12 @@ package com.aabid.animedownloader.service.animedl;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.aabid.animedownloader.service.ffmpeg.FFmpeg;
+import okhttp3.OkHttpClient;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,9 +43,15 @@ import com.aabid.animedownloader.service.ytdlp.YtDlp;
 import com.aabid.animedownloader.service.ytdlp.YtDlpInvocationException;
 import com.google.common.io.Files;
 
+import static java.nio.file.Files.delete;
+import static java.nio.file.Files.move;
+
 public class DownloadService {
 
     private static final Logger log = LoggerFactory.getLogger(DownloadService.class);
+
+    private final @NonNull OkHttpClient httpClient;
+    private final @NonNull FFmpeg ffmpeg;
 
     private @NonNull AnimeService source;
 
@@ -57,6 +66,8 @@ public class DownloadService {
         this.ytDlpService = services.getYtDlpService();
         this.out = services.getOut();
         this.userAgentProvider = services.getUserAgentProvider();
+        this.httpClient = services.getHttpClient();
+        this.ffmpeg = services.getFfmpeg();
     }
 
     public void download(DownloadRequest request) throws IOException, AnimeServiceException, YtDlpInvocationException,
@@ -86,6 +97,7 @@ public class DownloadService {
 
         String output = request.getOutputNameGenerator().generate(episodeInfo, selection);
 
+        boolean hasFakePNGFragment = FakePNGFragmentChecker.hasFakePNGFragment(httpClient, link, createHeaders());
         out.println("Passing stream link to yt-dlp for download");
 
         if (request.isSimulate()) {
@@ -94,6 +106,16 @@ public class DownloadService {
 
         Path video = invokeYtDlp(request, link, Path.of(output));
         downloadSubtitle(episode, selection.getServer(), video);
+
+        if (hasFakePNGFragment) {
+            Path tempVideo = video.resolveSibling(video.getFileName().toString() + ".tmp");
+            move(video, tempVideo);
+
+            out.println("Converting mpegts to mp4...");
+
+            ffmpeg.convertMpegtsToMp4(tempVideo, video);
+            delete(tempVideo);
+        }
     }
 
     private void downloadSubtitle(@NonNull Episode episode, @NonNull Server server, @NonNull Path video)
@@ -120,6 +142,20 @@ public class DownloadService {
 
     private Path invokeYtDlp(DownloadRequest request, String url, Path dest) throws IOException, YtDlpInvocationException,
              InterruptedException, HttpException {
+        List<String> headers = createHeaders();
+
+        DownloadConfiguration configuration = new DownloadConfiguration.Builder()
+            .setHeaders(headers)
+            .setOverwrite(request.isOverwrite())
+            .setFragmentRetries(Retries.infinite())
+            .setBuffersize(1024 * 16)
+            .build();
+
+        DownloadProgressPrinter printer = new DownloadProgressPrinter(out);
+        return ytDlpService.download(configuration, url, dest, printer);
+    }
+
+    private @NonNull List<String> createHeaders() {
         List<String> headers = new ArrayList<>();
         headers.add("User-Agent: " + userAgentProvider.getUserAgent());
         headers.add("Accept: */*");
@@ -132,16 +168,7 @@ public class DownloadService {
         headers.add("Sec-Fetch-Mode: cors");
         headers.add("Sec-Fetch-Site: cross-site");
         headers.add("TE: trailers");
-
-        DownloadConfiguration configuration = new DownloadConfiguration.Builder()
-            .setHeaders(headers)
-            .setOverwrite(request.isOverwrite())
-            .setFragmentRetries(Retries.infinite())
-            .setBuffersize(1024 * 16)
-            .build();
-
-        DownloadProgressPrinter printer = new DownloadProgressPrinter(out);
-        return ytDlpService.download(configuration, url, dest, printer);
+        return headers;
     }
 
 

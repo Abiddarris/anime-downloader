@@ -17,6 +17,8 @@ package com.aabid.animedownloader.service.animedl;
 
 import java.io.PrintWriter;
 
+import com.aabid.animedownloader.service.ffmpeg.FFmpeg;
+import okhttp3.OkHttpClient;
 import org.jspecify.annotations.NonNull;
 
 import com.aabid.animedownloader.anime.AnimeService;
@@ -48,16 +50,25 @@ public class ProgramServices {
     @NonNull
     private UserAgentProvider userAgentProvider;
 
+    @NonNull
+    private OkHttpClient httpClient;
+
+    @NonNull
+    private final FFmpeg ffmpeg;
+
     public ProgramServices(
             @NonNull AnilistService anilistService, @NonNull AnimeService source,
             @NonNull YtDlp ytDlpService, @NonNull PrintWriter out, @NonNull PrintWriter err,
-            @NonNull UserAgentProvider userAgentProvider) {
+            @NonNull UserAgentProvider userAgentProvider, @NonNull OkHttpClient httpClient,
+            @NonNull FFmpeg ffmpeg) {
         this.anilistService = anilistService;
         this.source = source;
         this.ytDlpService = ytDlpService;
         this.out = out;
         this.err = err;
         this.userAgentProvider = userAgentProvider;
+        this.httpClient = httpClient;
+        this.ffmpeg = ffmpeg;
     }
 
     @NonNull
@@ -88,5 +99,13 @@ public class ProgramServices {
     @NonNull
     public UserAgentProvider getUserAgentProvider() {
         return userAgentProvider;
+    }
+
+    public @NonNull OkHttpClient getHttpClient() {
+        return httpClient;
+    }
+
+    public @NonNull FFmpeg getFfmpeg() {
+        return ffmpeg;
     }
 }

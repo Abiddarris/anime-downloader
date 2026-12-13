@@ -18,6 +18,7 @@ package com.aabid.animedownloader.cli;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.aabid.animedownloader.service.ffmpeg.FFmpegNotFoundException;
 import org.jspecify.annotations.NonNull;
 
 import com.aabid.animedownloader.anime.AnimeNotFoundException;
@@ -112,6 +113,11 @@ public class DownloadSubcommand extends BaseSubcommand {
             return 1;
         }
 
+        if (!services.getFfmpeg().isInstalled()) {
+            printWarning("FFmpeg is required to process streams containing fake PNG fragments. Please install FFmpeg to ensure proper stream processing.");
+            printWarning("Visit https://ffmpeg.org/download.html for installation instructions.");
+        }
+
         DownloadService service = new DownloadService(services);
         try {
             AnilistValuesProvider valuesProvider = new AnilistValuesProvider(services.getAnilistService());
@@ -138,6 +144,9 @@ public class DownloadSubcommand extends BaseSubcommand {
                 "Use --verbose for more details or try switching to another server using the --server flag"
             );
             printStackTrace(e);
+        } catch (FFmpegNotFoundException e) {
+            printError("FFmpeg is not installed or not found in PATH. Please install FFmpeg to convert mpegts to mp4.");
+            printError("Visit https://ffmpeg.org/download.html for installation instructions.");
         }
         return 1;
     }

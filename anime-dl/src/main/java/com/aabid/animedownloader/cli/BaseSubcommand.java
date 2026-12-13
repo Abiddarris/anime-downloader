@@ -154,4 +154,11 @@ abstract class BaseSubcommand implements Callable<Integer> {
             err.println(AUTO.string("@|red,bold [ERROR]: " + line + "|@"));
         }
     }
+
+    protected void printWarning(String message) {
+        String[] lines = message.split("\n");
+        for (String line : lines) {
+            err.println(AUTO.string("@|yellow,bold [WARNING]: " + line + "|@"));
+        }
+    }
 }

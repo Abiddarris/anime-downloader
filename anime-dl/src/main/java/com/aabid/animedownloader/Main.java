@@ -27,6 +27,7 @@ import com.aabid.animedownloader.net.UserAgentProvider;
 import com.aabid.animedownloader.service.anilist.AnilistService;
 import com.aabid.animedownloader.service.animedl.ProgramConfiguration;
 import com.aabid.animedownloader.service.animedl.ProgramServices;
+import com.aabid.animedownloader.service.ffmpeg.FFmpeg;
 import com.aabid.animedownloader.service.tryembed.TryEmbedService;
 import com.aabid.animedownloader.service.ytdlp.YtDlp;
 import com.aabid.animedownloader.utils.program.DefaultProgramInvoker;
@@ -56,8 +57,11 @@ public class Main {
         ExecutorService service = Executors.newCachedThreadPool();
         Runtime.getRuntime().addShutdownHook(new Thread(() -> service.shutdown()));
 
-        ProgramInvoker invoker = new DefaultProgramInvoker("yt-dlp", service);
-        YtDlp ytDlpService = new YtDlp(invoker);
+        ProgramInvoker ytDlpInvoker = new DefaultProgramInvoker("yt-dlp", service);
+        YtDlp ytDlpService = new YtDlp(ytDlpInvoker);
+
+        ProgramInvoker ffmpegInvoker = new DefaultProgramInvoker("ffmpeg", service);
+        FFmpeg ffmpeg = new FFmpeg(ffmpegInvoker);
 
         OkHttpClient client = new OkHttpClient.Builder()
             .connectTimeout(configuration.getConnectTimeout(), TimeUnit.MILLISECONDS)
@@ -73,7 +77,7 @@ public class Main {
         return new ProgramServices(
             anilistService, source, ytDlpService,
             configuration.getOut(), configuration.getErr(),
-            userAgentProvider
+            userAgentProvider, client, ffmpeg
         );
     }
 }
