@@ -1,4 +1,14 @@
 
+## [0.8.0] - 2026-12-14
+
+### 🚀 Features
+
+- Add support for fixing broken mpegts because of fake png fragment
+
+### 🐛 Bug Fixes
+
+- Anime is not found even though there is a server that provides streams
+
 ## [0.7.3] - 2026-12-11
 
 ### 🐛 Bug Fixes
