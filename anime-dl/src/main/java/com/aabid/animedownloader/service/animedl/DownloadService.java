@@ -17,6 +17,7 @@ package com.aabid.animedownloader.service.animedl;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -25,6 +26,7 @@ import java.util.List;
 
 import com.aabid.animedownloader.anime.*;
 import com.aabid.animedownloader.service.ffmpeg.FFmpeg;
+import com.aabid.animedownloader.service.ffmpeg.FFmpegException;
 import okhttp3.OkHttpClient;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
@@ -103,14 +105,27 @@ public class DownloadService {
         downloadSubtitle(episode, selection.getServer(), video);
 
         if (hasFakePNGFragment) {
-            Path tempVideo = resolveTempFileFor(video);
-            move(video, tempVideo);
-
-            out.println("Converting mpegts to mp4...");
-
-            ffmpeg.convertMpegtsToMp4(tempVideo, video);
-            delete(tempVideo);
+            handleFakeFragment(video);
         }
+    }
+
+    private void handleFakeFragment(Path video) throws IOException {
+        Path tempVideo = resolveTempFileFor(video);
+        move(video, tempVideo);
+
+        out.println("Converting mpegts to mp4...");
+
+        try {
+            ffmpeg.convertMpegtsToMp4(tempVideo, video);
+        } catch (FFmpegException e) {
+            try {
+                move(tempVideo, video);
+            } catch (FileAlreadyExistsException ignored) {
+            }
+            throw e;
+        }
+
+        delete(tempVideo);
     }
 
     private static @NonNull Path resolveTempFileFor(Path video) {
