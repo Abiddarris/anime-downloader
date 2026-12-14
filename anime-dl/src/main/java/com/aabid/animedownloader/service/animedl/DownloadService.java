@@ -92,8 +92,15 @@ public class DownloadService {
 
         String output = request.getOutputNameGenerator().generate(episodeInfo, selection);
 
-        boolean hasFakePNGFragment = quality.getType() == StreamType.HLS &&
-                FakePNGFragmentChecker.hasFakePNGFragment(httpClient, link, createHeaders());
+        boolean hasFakePNGFragment = false;
+        if (quality.getType() == StreamType.HLS) {
+            try {
+                hasFakePNGFragment = FakePNGFragmentChecker.hasFakePNGFragment(httpClient, link, createHeaders());
+            } catch (IOException e) {
+                out.printf("Warning: Unable to check for fake PNG fragments.%n");
+            }
+        }
+
 
         out.println("Passing stream link to yt-dlp for download");
 
