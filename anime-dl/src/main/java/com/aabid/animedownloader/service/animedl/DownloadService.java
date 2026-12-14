@@ -17,6 +17,7 @@ package com.aabid.animedownloader.service.animedl;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
@@ -36,8 +37,7 @@ import com.aabid.animedownloader.service.ytdlp.YtDlp;
 import com.aabid.animedownloader.service.ytdlp.YtDlpInvocationException;
 import com.google.common.io.Files;
 
-import static java.nio.file.Files.delete;
-import static java.nio.file.Files.move;
+import static java.nio.file.Files.*;
 
 public class DownloadService {
 
@@ -103,7 +103,7 @@ public class DownloadService {
         downloadSubtitle(episode, selection.getServer(), video);
 
         if (hasFakePNGFragment) {
-            Path tempVideo = video.resolveSibling(video.getFileName().toString() + ".tmp");
+            Path tempVideo = resolveTempFileFor(video);
             move(video, tempVideo);
 
             out.println("Converting mpegts to mp4...");
@@ -111,6 +111,15 @@ public class DownloadService {
             ffmpeg.convertMpegtsToMp4(tempVideo, video);
             delete(tempVideo);
         }
+    }
+
+    private static @NonNull Path resolveTempFileFor(Path video) {
+        Path tempVideo = video.resolveSibling(video.getFileName().toString() + ".tmp");
+        for (int i = 0; exists(tempVideo); i++) {
+            tempVideo = video.resolveSibling(video.getFileName().toString() + ".tmp" + i);
+        }
+
+        return tempVideo;
     }
 
     private void downloadSubtitle(@NonNull Episode episode, @NonNull Server server, @NonNull Path video)
