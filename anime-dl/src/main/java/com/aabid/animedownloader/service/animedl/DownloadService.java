@@ -22,19 +22,12 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.aabid.animedownloader.anime.*;
 import com.aabid.animedownloader.service.ffmpeg.FFmpeg;
 import okhttp3.OkHttpClient;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
-import com.aabid.animedownloader.anime.AnimeService;
-import com.aabid.animedownloader.anime.AnimeServiceException;
-import com.aabid.animedownloader.anime.Caption;
-import com.aabid.animedownloader.anime.Episode;
-import com.aabid.animedownloader.anime.EpisodeInfo;
-import com.aabid.animedownloader.anime.Quality;
-import com.aabid.animedownloader.anime.Server;
 import com.aabid.animedownloader.net.UserAgentProvider;
 import com.aabid.animedownloader.service.ytdlp.DownloadConfiguration;
 import com.aabid.animedownloader.service.ytdlp.HttpException;
@@ -97,7 +90,9 @@ public class DownloadService {
 
         String output = request.getOutputNameGenerator().generate(episodeInfo, selection);
 
-        boolean hasFakePNGFragment = FakePNGFragmentChecker.hasFakePNGFragment(httpClient, link, createHeaders());
+        boolean hasFakePNGFragment = quality.getType() == StreamType.HLS &&
+                FakePNGFragmentChecker.hasFakePNGFragment(httpClient, link, createHeaders());
+
         out.println("Passing stream link to yt-dlp for download");
 
         if (request.isSimulate()) {
