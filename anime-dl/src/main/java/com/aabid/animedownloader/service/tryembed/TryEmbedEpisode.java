@@ -109,10 +109,8 @@ class TryEmbedEpisode extends Episode {
 
         this.responseCreator = new ApiResponseConstructor(bootstrapVariables.getTeKey());
 
-        bootstrap(bootstrapVariables);
-
-        ApiResponse response = fetchEpisodeData("beta");
-
+        ApiResponse response = bootstrap(bootstrapVariables);
+        
         this.info = EpisodeConstructor.createEpisodeInfo(response);
         this.servers = EpisodeConstructor.createServers(response.providers);
         this.readyServer = EpisodeConstructor.getReadyServer(this.servers, response);
