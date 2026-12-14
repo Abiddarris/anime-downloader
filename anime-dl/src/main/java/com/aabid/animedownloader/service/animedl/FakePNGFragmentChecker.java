@@ -3,10 +3,13 @@ package com.aabid.animedownloader.service.animedl;
 import io.lindstrom.m3u8.model.MediaPlaylist;
 import io.lindstrom.m3u8.model.MediaSegment;
 import io.lindstrom.m3u8.parser.MediaPlaylistParser;
+import io.lindstrom.m3u8.parser.PlaylistParserException;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
 import org.jspecify.annotations.NonNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -14,24 +17,64 @@ import java.util.List;
 
 class FakePNGFragmentChecker {
 
+    private static final Logger log = LoggerFactory.getLogger(FakePNGFragmentChecker.class);
+    private static final MediaPlaylistParser parser = new MediaPlaylistParser();
     private static final byte[] PNG_SIGNATURES = {
             (byte)0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A
     };
 
     static boolean hasFakePNGFragment(@NonNull OkHttpClient client, @NonNull String link,
                                       @NonNull List<String> headers) throws IOException {
-        Request request = createRequest(link, headers);
-        try (Response response = client.newCall(request).execute()) {
+        Request playlistRequest = createRequest(link, headers);
+
+        try (Response response = client.newCall(playlistRequest).execute()) {
+            if (!response.isSuccessful()) {
+                throw new IOException(
+                        "Failed to retrieve media playlist (HTTP " + response.code() + "): " + response.body().string()
+                );
+            }
+
             String m3u8 = response.body().string();
 
-            MediaPlaylistParser parser = new MediaPlaylistParser();
-            MediaPlaylist playlist = parser.readPlaylist(m3u8);
-            MediaSegment mediaSegment = playlist.mediaSegments().get(0);
-            Request fragment = createRequest(mediaSegment.uri(), headers);
-            try (Response fragmentResponse = client.newCall(fragment).execute()) {
-                byte[] bytes = fragmentResponse.body().byteStream().readNBytes(8);
-                return Arrays.equals(bytes, PNG_SIGNATURES);
+            MediaPlaylist playlist;
+            try {
+                playlist = parser.readPlaylist(m3u8);
+            } catch (PlaylistParserException e) {
+                throw new IOException("Unable to parse media playlist", e);
             }
+
+            if (playlist.mediaSegments().isEmpty()) {
+                throw new IOException("Media playlist contains no segments");
+            }
+
+            MediaSegment mediaSegment = playlist.mediaSegments().get(0);
+            Request fragmentRequest = createRequest(mediaSegment.uri(), headers);
+
+            try (Response fragmentResponse = client.newCall(fragmentRequest).execute()) {
+                if (!fragmentResponse.isSuccessful()) {
+                    throw new IOException(
+                            "Failed to retrieve media segment (HTTP " + fragmentResponse.code() + "): " +
+                            response.body().string()
+                    );
+                }
+
+                byte[] header = fragmentResponse.body()
+                        .byteStream()
+                        .readNBytes(8);
+
+                boolean isPng = Arrays.equals(header, PNG_SIGNATURES);
+
+                if (isPng) {
+                    log.info("Detected PNG signature in the first media segment");
+                } else {
+                    log.debug("First media segment has a valid, non-PNG header");
+                }
+
+                return isPng;
+            }
+        } catch (IOException e) {
+            log.warn("Failed to check media playlist for PNG fragments: {}", e.getMessage());
+            throw e;
         }
     }
 
@@ -51,8 +94,7 @@ class FakePNGFragmentChecker {
             builder.addHeader(name, value);
         }
 
-        Request request = builder.build();
-        return request;
+        return builder.build();
     }
 
 }
