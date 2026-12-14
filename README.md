@@ -7,8 +7,8 @@ A lightweight command-line tool to search, inspect, and download anime episodes 
 - **Anime search** — find AniList IDs by name or keyword, no need to look them up manually
 - **Episode inspection** — check available servers and qualities before downloading
 - **Quality selection** — specify one or more target resolutions as a repeatable fallback chain, or let it pick the best/worst/any available
-- **Complex quality fallback** — repeat `-Q/--quality` to try `1080p -> 720p -> 360p` in order.
-- **Closed-caption sidecar download** — when a source exposes a caption/CC stream beside the HLS video, download it as a separate file
+- **Closed-caption download** — when a server provides captions, save them as separate files beside the video
+- **Disguised stream repair** — detects MPEG-TS streams hidden behind fake PNG headers and remuxes them to MP4 with FFmpeg
 - **Server selection** — target specific streaming servers by ID with fallback control
 - **AniList integration** — identify anime using standard AniList IDs
 - **Custom progress output** — shows download progress without relying on yt-dlp output
@@ -25,22 +25,22 @@ Distributed as a pre-compiled application bundle via Gradle.
 
 1. Go to the [Releases](../../releases) page
 2. Download the archive for your platform:
-   - `anime-dl-0.5.0.zip`
-   - `anime-dl-0.5.0.tar`
+   - `anime-dl-0.8.0.zip`
+   - `anime-dl-0.8.0.tar`
 3. Extract the archive:
 
 ```bash
 # ZIP
-unzip anime-dl-0.5.0.zip
+unzip anime-dl-0.8.0.zip
 
 # TAR
-tar -xvf anime-dl-0.5.0.tar
+tar -xvf anime-dl-0.8.0.tar
 ```
 
 4. Run the binary:
 
 ```bash
-cd anime-dl-0.5.0/bin
+cd anime-dl-0.8.0/bin
 ./anime-dl --help
 ```
 
@@ -51,7 +51,39 @@ Add the `bin` directory to your `PATH` for global access.
 ## Requirements
 
 - Java 17+
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp)
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp) — required for `download`
+- [FFmpeg](https://ffmpeg.org/download.html) — required for streams with fake PNG fragments; `download` warns if it is missing
+
+---
+
+## Docker
+
+The repository includes a `Dockerfile` that builds the tool and bundles yt-dlp and FFmpeg:
+
+```bash
+git clone https://github.com/Abiddarris/anime-downloader.git
+cd anime-downloader
+docker build -t anime-dl .
+docker run --rm -it -v "$PWD/downloads:/downloads" anime-dl
+```
+
+The container opens a shell. To save files into the mounted folder:
+
+```bash
+cd /downloads
+/anime-dl/bin/anime-dl search "K-ON"
+```
+
+---
+
+## Building from source
+
+Requires JDK 17+.
+
+```bash
+./gradlew installDist
+./anime-dl/build/install/anime-dl/bin/anime-dl --help
+```
 
 ---
 
@@ -129,7 +161,15 @@ Download an anime episode from tryembed.us.cc
       --write-timeout=mills  Write timeout in milliseconds. 0 for no timeout (default: 10000)
 ```
 
-Any supported caption/CC streams found on the resolved server are downloaded as a separate file beside the resulting video.
+Quality and server fallback rules:
+
+- Values are tried in the order you give them.
+- `any` and `none` must be last for `--server`; `any`, `best`, `worst` and `none` must be last for `--quality`.
+- If the list ends with a specific server or resolution, `none` is implied, so nothing else is tried.
+
+Captions provided by the selected server are saved after the video as `<video name>.<caption id>.<format>`.
+
+If the stream uses fake PNG fragments, the downloaded file is remuxed to MP4 with FFmpeg without re-encoding.
 
 #### Output filename formatting
 
@@ -137,7 +177,7 @@ The `-o`/`--output` flag accepts a template string with the following placeholde
 
 | Placeholder       | Description                          |
 |-------------------|--------------------------------------|
-| `{anime_title}`   | Title of the anime                   |
+| `{anime_title}`   | Romaji title from AniList (falls back to the tryembed title) |
 | `{episode}`       | Episode number                       |
 | `{id}`            | AniList anime ID                     |
 | `{ext}`           | File extension (resolved automatically) |
@@ -149,9 +189,11 @@ The `-o`/`--output` flag accepts a template string with the following placeholde
 | `{tryembed_anime_title}`| Anime title from tryembed source   |
 
 **Transformations:**
-- Width: `{anime_title:20}` (pads/truncates to 20 characters)
+- Width: `{anime_title:20}` (truncates to at most 20 characters)
 - Case: `{anime_title:upper}`, `{anime_title:lower}`
-- Justify: `{anime_title:<20}` (left), `{anime_title:>20}` (right)
+- Justify: `{anime_title:<20}` (left), `{anime_title:>20}` (right); pads or truncates to exactly 20 characters
+
+Transformations can be combined, e.g. `{anime_title:upper:20}`.
 
 Curly brackets can be escaped by doubling them: `{{` and `}}`.
 
@@ -164,7 +206,7 @@ If `-o` is omitted, the default template is used:
 which for K-ON!! Season 2 episode 8 resolves to something like:
 
 ```
-K-ON! Season 2 #8 [7791].mp4
+K-ON!! #8 [7791].mp4
 ```
 
 ---
@@ -266,7 +308,7 @@ No   Server Name   Server Id   Quality
 **Use advanced output formatting with new placeholders and transformations:**
 
 ```bash
-./anime-dl download -o "{anime_title:>20} [{id}] {quality}p ({server_name}){ext}" 7791 8
+./anime-dl download -o "{anime_title:>20} [{id}] {quality} ({server_name}).{ext}" 7791 8
 ./anime-dl download -o "{anime_title:upper} #{episode} [{id}].{ext}" 7791 8
 ./anime-dl download -o "{anime_title:<20} #{episode} [{id}].{ext}" 7791 8
 ```
@@ -293,7 +335,7 @@ No   Server Name   Server Id   Quality
 
 ## Known Limitations
 
-- Hardsubbed video only (subtitles burned into video)
+- Subtitles may be burned into the video; separate caption files are only available when the server provides them
 - `search` relies on AniList's naming/keywords — if a title doesn't turn up, try an alternate or English title
 
 ---
@@ -311,10 +353,10 @@ data via the AniList API and downloads video streams through tryembed,
 using yt-dlp for the underlying download/muxing pipeline. It does not
 host, cache, or redistribute any video content itself.
 
-- **No DRM circumvention.** anime-dl does not decrypt, bypass, or
-  circumvent any access control or DRM mechanism. It retrieves streams
-  that are already served without such protections by the source it
-  queries.
+- **Access checks.** To retrieve streams, anime-dl solves the source's
+  proof-of-work challenge, decrypts its API responses, and sends
+  browser-like request headers. It does not handle DRM systems such as
+  Widevine.
 - **Source dependency.** This tool depends entirely on tryembed's public
   availability and structure. It has no relationship with, and is not
   endorsed by, tryembed, AniList, or any anime rightsholder or
