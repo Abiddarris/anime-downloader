@@ -28,6 +28,7 @@ import com.aabid.animedownloader.service.anilist.AnilistService;
 import com.aabid.animedownloader.service.animedl.ProgramConfiguration;
 import com.aabid.animedownloader.service.animedl.ProgramServices;
 import com.aabid.animedownloader.service.ffmpeg.FFmpeg;
+import com.aabid.animedownloader.service.kitsu.KitsuService;
 import com.aabid.animedownloader.service.tryembed.TryEmbedService;
 import com.aabid.animedownloader.service.ytdlp.YtDlp;
 import com.aabid.animedownloader.utils.program.DefaultProgramInvoker;
@@ -74,10 +75,12 @@ public class Main {
         AnimeService source = new TryEmbedService(client, mapper, userAgentProvider);
 
         AnilistService anilistService = new AnilistService(client, mapper);
+        KitsuService kitsuService = new KitsuService(client, mapper);
+
         return new ProgramServices(
             anilistService, source, ytDlpService,
             configuration.getOut(), configuration.getErr(),
-            userAgentProvider, client, ffmpeg
+            userAgentProvider, client, ffmpeg, kitsuService
         );
     }
 }
