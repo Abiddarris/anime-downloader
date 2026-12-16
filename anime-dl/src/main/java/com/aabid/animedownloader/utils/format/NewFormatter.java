@@ -15,75 +15,22 @@
  */
 package com.aabid.animedownloader.utils.format;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 
 import org.jspecify.annotations.NonNull;
 
 public class NewFormatter {
 
-    private final List<Statement> statements;
+    private final Statement statement;
 
     public NewFormatter(@NonNull String format) {
-        this.statements = createStatements(Tokenizer.tokenize(format));
-    }
-
-    @SuppressWarnings("null")
-    private List<Statement> createStatements(List<@NonNull Token> tokens) {
-        List<Statement> statements = new ArrayList<>();
-        StringBuilder temp = new StringBuilder();
-        boolean insideBracket = false;
-        for (Token token : tokens) {
-            switch (token.getType()) {
-                case LITERAL -> temp.append(token.getCharacter());
-                case BRACKET_START -> {
-                    if (insideBracket) {
-                        throw new IllegalArgumentException("Illegal { character inside bracket");
-                    }
-                    insideBracket = true;
-
-                    if (!temp.isEmpty()) {
-                        statements.add(new Literal(temp.toString()));
-                        temp.delete(0, temp.length());
-                    }
-                }
-                case BRACKET_END -> {
-                    if (!insideBracket) {
-                        throw new IllegalArgumentException("Illegal } character without opening bracket");
-                    }
-                    insideBracket = false;
-
-                    if (temp.isEmpty()) {
-                        throw new IllegalArgumentException(String.format("{} block should not be empty"));
-                    }
-
-                    statements.add(new Variable(temp.toString()));
-                    temp.delete(0, temp.length());
-                }
-            }
-        }
-
-        if (insideBracket) {
-            throw new IllegalArgumentException("Missing }");
-        }
-
-        if (!temp.isEmpty()) {
-            statements.add(new Literal(temp.toString()));
-        }
-
-        return statements;
+        this.statement = Parser.createStatements(Tokenizer.tokenize(format));
     }
 
     @SuppressWarnings("null")
     @NonNull
     public String format(Map<String, Object> values) {
-        StringBuilder result = new StringBuilder();
-        for (Statement statement : statements) {
-            result.append(statement.evaluate(values));
-        }
-
-        return result.toString();
+        return statement.evaluate(values);
     }
 
 }

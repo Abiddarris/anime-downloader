@@ -14,14 +14,14 @@ class Tokenizer {
         List<@NonNull Token> tokens = new ArrayList<>();
         for (int i = 0; i < format.length();) {
             char c = format.charAt(i);
-            if (!(c == '{' || c == '}')) {
+            if (!(c == '{' || c == '}' || c == '[' || c == ']' || c == '(' || c == ')')) {
                 tokens.add(createLiteralToken(c));
                 i++;
                 continue;
             }
 
             if (i + 1 >= format.length()) {
-                tokens.add(createCurlyBracketToken(c));
+                tokens.add(createBracketToken(c));
                 i++;
                 continue;
             }
@@ -33,7 +33,7 @@ class Tokenizer {
                 continue;
             }
 
-            tokens.add(createCurlyBracketToken(c));
+            tokens.add(createBracketToken(c));
             i++;
         }
         return tokens;
@@ -45,8 +45,8 @@ class Tokenizer {
     }
 
     @NonNull
-    private static Token createCurlyBracketToken(char c) {
-        if (c == '{') {
+    private static Token createBracketToken(char c) {
+        if (c == '{' || c == '[' || c == '(') {
             return new Token(c, Type.BRACKET_START);
         }
 

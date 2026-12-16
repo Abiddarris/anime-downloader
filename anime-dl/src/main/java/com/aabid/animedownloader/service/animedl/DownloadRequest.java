@@ -83,7 +83,7 @@ public class DownloadRequest {
             new SpecBasedStreamSelector(List.of(ServerSpec.ANY), List.of(QualitySpec.ANY));
 
         private @NonNull OutputNameGenerator outputNameGenerator = new UserDefineNameGenerator(
-            new NewFormatter("{anime_title} #{episode} [{id}].{ext}"),
+            new NewFormatter("{anime_title} #{episode} [[{id}]].{ext}"),
             new DefaultValuesProvider()
         );
 
