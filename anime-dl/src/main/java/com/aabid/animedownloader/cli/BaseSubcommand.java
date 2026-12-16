@@ -134,6 +134,10 @@ abstract class BaseSubcommand implements Callable<Integer> {
     protected void applyConfiguration(Builder builder) {
     }
 
+    protected CommandSpec getSpec() {
+        return spec;
+    }
+
     protected PrintWriter getOut() {
         return out;
     }

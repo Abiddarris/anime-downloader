@@ -29,7 +29,7 @@ import com.aabid.animedownloader.cli.converter.QualitySpecConverter;
 import com.aabid.animedownloader.cli.converter.ServerSpecConverter;
 import com.aabid.animedownloader.service.ytdlp.YtDlp;
 import com.aabid.animedownloader.utils.format.NewFormatter;
-
+import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
@@ -87,11 +87,22 @@ public class DownloadSubcommand extends BaseSubcommand {
     @Parameters(index = "0", description = "AniList anime ID")
     private int animeId;
 
-    @Parameters(index = "1", description = "Episode number")
-    private int episodeId;
+    private int[] episodes;
 
     public DownloadSubcommand(@NonNull ProgramServicesFactory factory) {
         super(factory);
+    }
+
+    @Parameters(
+        index = "1",
+        description = "Episode number"
+    )
+    void setEpisodes(String value) {
+        try {
+            episodes = EpisodeSelectionParser.getEpisodes(value);
+        } catch (IllegalArgumentException e) {
+            throw new CommandLine.ParameterException(getSpec().commandLine(), e.getMessage());
+        }
     }
 
     @Override
@@ -115,15 +126,17 @@ public class DownloadSubcommand extends BaseSubcommand {
             ComposableValuesProvider valuesProvider = new ComposableValuesProvider(anilistValuesProvider, kitsuValuesProvider);
             OutputNameGenerator outputNameGenerator = new UserDefineNameGenerator(formatter, valuesProvider);
 
-            DownloadRequest request = new DownloadRequest.Builder()
-                .setEpisodeId(episodeId)
-                .setAnimeId(animeId)
-                .setStreamSelector(new SpecBasedStreamSelector(serverSpecs, qualitySpecs))
-                .setOutputNameGenerator(outputNameGenerator)
-                .setSimulate(simulate)
-                .setOverwrite(overwrite)
-                .build();
-            service.download(request);
+            for (int episode : episodes) {
+                DownloadRequest request = new DownloadRequest.Builder()
+                    .setEpisodeId(episode)
+                    .setAnimeId(animeId)
+                    .setStreamSelector(new SpecBasedStreamSelector(serverSpecs, qualitySpecs))
+                    .setOutputNameGenerator(outputNameGenerator)
+                    .setSimulate(simulate)
+                    .setOverwrite(overwrite)
+                    .build();
+                service.download(request);
+            }
 
             return 0;
         } catch (IllegalArgumentException | DownloadException e) {
