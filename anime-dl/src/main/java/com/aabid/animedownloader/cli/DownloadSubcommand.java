@@ -18,6 +18,7 @@ package com.aabid.animedownloader.cli;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.aabid.animedownloader.cli.converter.DownloadArchiveConverter;
 import com.aabid.animedownloader.service.animedl.*;
 import com.aabid.animedownloader.service.ffmpeg.FFmpegNotFoundException;
 import org.jspecify.annotations.NonNull;
@@ -84,6 +85,13 @@ public class DownloadSubcommand extends BaseSubcommand {
     )
     private boolean overwrite;
 
+    @Option(
+        names = {"--download-archive", "-a"},
+        description = "Download only episode not listed in the archive file. Record the episodes of all downloaded episodes in it",
+        converter = DownloadArchiveConverter.class
+    )
+    private DownloadArchive archive;
+
     @Parameters(index = "0", description = "AniList anime ID")
     private int animeId;
 
@@ -120,6 +128,7 @@ public class DownloadSubcommand extends BaseSubcommand {
         }
 
         DownloadService service = new DownloadService(services);
+        service.setArchive(archive);
         try {
             AnilistValuesProvider anilistValuesProvider = new AnilistValuesProvider(services.getAnilistService());
             KitsuValuesProvider kitsuValuesProvider = new KitsuValuesProvider(services.getKitsuService());

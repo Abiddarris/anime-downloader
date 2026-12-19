@@ -15,31 +15,39 @@
  */
 package com.aabid.animedownloader.service.animedl;
 
-import java.io.IOException;
-import java.io.PrintWriter;
-import java.nio.file.FileAlreadyExistsException;
-import java.nio.file.LinkOption;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
-import java.util.List;
-
-import com.aabid.animedownloader.anime.*;
+import com.aabid.animedownloader.anime.AnimeService;
+import com.aabid.animedownloader.anime.AnimeServiceException;
+import com.aabid.animedownloader.anime.Caption;
+import com.aabid.animedownloader.anime.Episode;
+import com.aabid.animedownloader.anime.EpisodeInfo;
+import com.aabid.animedownloader.anime.Quality;
+import com.aabid.animedownloader.anime.Server;
+import com.aabid.animedownloader.anime.StreamType;
+import com.aabid.animedownloader.net.UserAgentProvider;
+import com.aabid.animedownloader.service.anilist.AnilistID;
 import com.aabid.animedownloader.service.ffmpeg.FFmpeg;
 import com.aabid.animedownloader.service.ffmpeg.FFmpegException;
-import okhttp3.OkHttpClient;
-import org.jspecify.annotations.NonNull;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import com.aabid.animedownloader.net.UserAgentProvider;
 import com.aabid.animedownloader.service.ytdlp.DownloadConfiguration;
 import com.aabid.animedownloader.service.ytdlp.HttpException;
 import com.aabid.animedownloader.service.ytdlp.Retries;
 import com.aabid.animedownloader.service.ytdlp.YtDlp;
 import com.aabid.animedownloader.service.ytdlp.YtDlpInvocationException;
 import com.google.common.io.Files;
+import okhttp3.OkHttpClient;
+import org.jspecify.annotations.NonNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
-import static java.nio.file.Files.*;
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+import static java.nio.file.Files.delete;
+import static java.nio.file.Files.exists;
+import static java.nio.file.Files.move;
 
 public class DownloadService {
 
@@ -48,13 +56,15 @@ public class DownloadService {
     private final @NonNull OkHttpClient httpClient;
     private final @NonNull FFmpeg ffmpeg;
 
-    private @NonNull AnimeService source;
+    private final @NonNull AnimeService source;
 
-    private @NonNull YtDlp ytDlpService;
+    private final @NonNull YtDlp ytDlpService;
 
-    private @NonNull PrintWriter out;
+    private final @NonNull PrintWriter out;
 
-    private @NonNull UserAgentProvider userAgentProvider;
+    private final @NonNull UserAgentProvider userAgentProvider;
+
+    private @NonNull DownloadArchive archive = new StubDownloadArchive();
 
     public DownloadService(@NonNull ProgramServices services) {
         this.source = services.getSource();
@@ -65,8 +75,23 @@ public class DownloadService {
         this.ffmpeg = services.getFfmpeg();
     }
 
+    public void setArchive(DownloadArchive archive) {
+        if (archive == null) {
+            archive = new StubDownloadArchive();
+        }
+        this.archive = archive;
+    }
+
     public void download(DownloadRequest request) throws IOException, AnimeServiceException, YtDlpInvocationException,
                                                   InterruptedException, HttpException {
+        if (archive.archived(AnilistID.of(request.getAnimeId()), request.getEpisodeId())) {
+            out.printf(
+                "Skipping episode %d for anime %d (AniList ID): already archived%n",
+                request.getEpisodeId(), request.getAnimeId()
+            );
+            return;
+        }
+
         out.printf(
             "Fetching episode %d for anime %d (AniList ID)%n",
             request.getEpisodeId(), request.getAnimeId()
@@ -104,16 +129,17 @@ public class DownloadService {
 
         out.println("Passing stream link to yt-dlp for download");
 
-        if (request.isSimulate()) {
-            return;
+        if (!request.isSimulate()) {
+            Path video = invokeYtDlp(request, link, Path.of(output));
+            downloadSubtitle(episode, selection.getServer(), video);
+
+            if (hasFakePNGFragment) {
+                handleFakeFragment(video);
+            }
         }
 
-        Path video = invokeYtDlp(request, link, Path.of(output));
-        downloadSubtitle(episode, selection.getServer(), video);
-
-        if (hasFakePNGFragment) {
-            handleFakeFragment(video);
-        }
+        archive.store(AnilistID.of(request.getAnimeId()), request.getEpisodeId());
+        log.debug("Archived episode {} for anime {} (AniList ID)", request.getEpisodeId(), request.getAnimeId());
     }
 
     private void handleFakeFragment(Path video) throws IOException {
