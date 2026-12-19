@@ -1,4 +1,24 @@
 
+## [0.9.0] - 2026-12-19
+
+### 🚀 Features
+
+- Add new placeholder `canonical_episode_title` for output formatting
+- Add conditional block in output formatting
+- Add range and batch downloading
+- Add download archive to skip already downloaded episodes
+
+### 🐛 Bug Fixes
+
+- Check stream type before checking if there is fake png fragment
+- Use different file name for temp file if the name already exists
+- Rename temp file back to original file if ffmpeg failed
+- Continue despite fake png fragment checker failed
+
+### 📚 Documentation
+
+- Update README.md
+
 ## [0.8.0] - 2026-12-14
 
 ### 🚀 Features
