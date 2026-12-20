@@ -1,21 +1,14 @@
 # anime-downloader (`anime-dl`)
 
-A lightweight command-line tool to search, inspect, and download anime episodes from `tryembed.us.cc` using AniList IDs.
+A CLI tool to search, inspect, and download anime episodes from `tryembed.us.cc` using AniList IDs.
 
 ## Features
 
-- **Anime search** — find AniList IDs by name or keyword, no need to look them up manually
-- **Episode inspection** — check available servers and qualities before downloading
-- **Quality selection** — specify one or more target resolutions as a repeatable fallback chain, or let it pick the best/worst/any available
-- **Closed-caption download** — when a server provides captions, save them as separate files beside the video
-- **Disguised stream repair** — detects MPEG-TS streams hidden behind fake PNG headers and remuxes them to MP4 with FFmpeg
-- **Server selection** — target specific streaming servers by ID with fallback control
-- **AniList integration** — identify anime using standard AniList IDs
-- **Custom progress output** — shows download progress without relying on yt-dlp output
-- **Dry-run support** — simulate downloads with `-s/--simulate` flag
-- **Configurable timeouts** — set connection, read, and write timeouts
-- **Enhanced output formatting** — curly bracket escaping, additional format keys, width, case, and justify transformations
-- **File overwrite control** — prevent or allow overwriting existing files
+- Search anime by title to find AniList IDs
+- Inspect available servers and stream qualities before downloading
+- Choose preferred servers and resolutions with fallback support
+- Download closed captions alongside the video when available
+- Customize output filenames with format keys and text transformations
 
 ---
 
@@ -25,22 +18,22 @@ Distributed as a pre-compiled application bundle via Gradle.
 
 1. Go to the [Releases](../../releases) page
 2. Download the archive for your platform:
-   - `anime-dl-0.8.0.zip`
-   - `anime-dl-0.8.0.tar`
+   - `anime-dl-0.9.0.zip`
+   - `anime-dl-0.9.0.tar`
 3. Extract the archive:
 
 ```bash
 # ZIP
-unzip anime-dl-0.8.0.zip
+unzip anime-dl-0.9.0.zip
 
 # TAR
-tar -xvf anime-dl-0.8.0.tar
+tar -xvf anime-dl-0.9.0.tar
 ```
 
 4. Run the binary:
 
 ```bash
-cd anime-dl-0.8.0/bin
+cd anime-dl-0.9.0/bin
 ./anime-dl --help
 ```
 
@@ -71,7 +64,22 @@ The container opens a shell. To save files into the mounted folder:
 
 ```bash
 cd /downloads
-/anime-dl/bin/anime-dl search "K-ON"
+/anime-dl/bin/anime-dl search "Puella Magi Madoka Magica"
+```
+
+```
+Search Results for: 'Puella Magi Madoka Magica' (Page 1)
+
+[1] Puella Magi Madoka Magica (TV) [12 eps] (ID: 9756)
+    Mahou Shoujo Madoka☆Magica
+[2] Puella Magi Madoka Magica the Movie -Walpurgisnacht: Rising- (MOVIE) [1 eps] (ID: 133007)
+    Mahou Shoujo Madoka☆Magica: Walpurgis no Kaiten
+[3] Puella Magi Madoka Magica the Movie -Rebellion- (MOVIE) [1 eps] (ID: 11981)
+    Mahou Shoujo Madoka☆Magica: Hangyaku no Monogatari
+[4] Puella Magi Madoka Magica Concept Movie (MOVIE) [1 eps] (ID: 101090)
+    Mahou Shoujo Madoka★Magica: Concept Movie
+[5] Magia Record: Puella Magi Madoka Magica Side Story (TV) [13 eps] (ID: 104051)
+    Magia Record: Mahou Shoujo Madoka☆Magica Gaiden
 ```
 
 ---
@@ -141,18 +149,22 @@ Fetch and display available servers and qualities for an episode
 Download an episode to local storage.
 
 ```
-Usage: anime-downloader download [-hSvV] [--[no-]overwrite] [--connect-timeout=mills] [-o=output] [--read-timeout=mills]
-                                 [--write-timeout=mills] [-Q=quality]... [-s=serverId]... <animeId> <episodeId>
+Usage: anime-downloader download [-hSvV] [--[no-]overwrite] [-a=<archive>] [--connect-timeout=mills] [-o=output]
+                                 [--read-timeout=mills] [--write-timeout=mills] [-Q=quality]... [-s=serverId]... <animeId>
+                                 <episodes>
 Download an anime episode from tryembed.us.cc
       <animeId>              AniList anime ID
-      <episodeId>            Episode number
+      <episodes>             Episode number
+  -a, --download-archive=<archive>
+                             Download only episode not listed in the archive file. Record the episodes of all downloaded episodes
+                               in it
       --connect-timeout=mills
                              Connection timeout in milliseconds. 0 for no timeout (default: 10000)
   -h, --help                 Show this help message and exit.
-  -o, --output=output        Output file name (default: {anime_title} #{episode} [{id}].{ext})
+  -o, --output=output        Output file name (default: {anime_title} #{episode} [[{id}]].{ext})
       --[no-]overwrite       Overwrite existing files (default: --no-overwrite)
-  -Q, --quality=quality      Video resolution (e.g. any, worst, best, none, 1080p, 720p, 360p). Can be specified multiple
-                                  time for fallback (default: any)
+  -Q, --quality=quality      Video resolution (e.g. any, worst, best, none, 1080p, 720p, 360p). Can be specified multiple times for
+                               fallback (default: any)
       --read-timeout=mills   Read timeout in milliseconds. 0 for no timeout (default: 30000)
   -s, --server=serverId      Server to try, in fallback order (repeatable). 'any' (default) tries all available servers
   -S, --simulate             Do not download the video
@@ -173,42 +185,65 @@ If the stream uses fake PNG fragments, the downloaded file is remuxed to MP4 wit
 
 #### Output filename formatting
 
-The `-o`/`--output` flag accepts a template string with the following placeholders:
+The `-o`/`--output` flag accepts a template string using these placeholders:
 
-| Placeholder       | Description                          |
-|-------------------|--------------------------------------|
-| `{anime_title}`   | Romaji title from AniList (falls back to the tryembed title) |
-| `{episode}`       | Episode number                       |
-| `{id}`            | AniList anime ID                     |
-| `{ext}`           | File extension (resolved automatically) |
-| `{server_id}`     | ID of the server being used          |
-| `{server_name}`   | Name of the server being used        |
-| `{quality}`       | Selected video quality               |
-| `{english_anime_title}` | English title of the anime       |
-| `{native_anime_title}`  | Native title of the anime        |
-| `{tryembed_anime_title}`| Anime title from tryembed source   |
+| Placeholder                 | Description                                                  |
+|-----------------------------|--------------------------------------------------------------|
+| `{anime_title}`             | Romaji title from AniList (falls back to the tryembed title) |
+| `{english_anime_title}`     | English title from AniList                                   |
+| `{native_anime_title}`      | Native title from AniList                                    |
+| `{tryembed_anime_title}`    | Title from the tryembed source                               |
+| `{episode}`                 | Episode number                                               |
+| `{canonical_episode_title}` | Canonical episode title from Kitsu (may be empty)            |
+| `{id}`                      | AniList anime ID                                             |
+| `{ext}`                     | File extension (resolved automatically)                      |
+| `{server_id}`               | Selected server ID                                           |
+| `{server_name}`             | Selected server name                                         |
+| `{quality}`                 | Selected video quality                                       |
 
-**Transformations:**
-- Width: `{anime_title:20}` (truncates to at most 20 characters)
-- Case: `{anime_title:upper}`, `{anime_title:lower}`
-- Justify: `{anime_title:<20}` (left), `{anime_title:>20}` (right); pads or truncates to exactly 20 characters
+**Transformations**
 
-Transformations can be combined, e.g. `{anime_title:upper:20}`.
+- **Width:** `{anime_title:20}` — truncates to at most 20 characters
+- **Case:** `{anime_title:upper}`, `{anime_title:lower}`
+- **Justify:** `{anime_title:<20}` (left), `{anime_title:>20}` (right) — pads or truncates to 20 characters
 
-Curly brackets can be escaped by doubling them: `{{` and `}}`.
+Transformations can be chained, e.g., `{anime_title:upper:20}`. To include literal curly brackets, double them: `{{` and `}}`.
 
-If `-o` is omitted, the default template is used:
+**Conditional blocks**
+
+Render part of the template only when a placeholder has a value:
+
+
+```
+{condition}[statement]
+{condition}(statement)
+```
+
+- A `statement` can contain literal text, placeholders, or nested conditionals.
+- Because `[[` and `((` are escape sequences for literal brackets, use the alternate delimiter when nesting conditionals (e.g., `(...)` inside `[...]`, or vice versa) to avoid parser ambiguity.
+
+Example:
+
+
+```
+{anime_title} #{episode}{canonical_episode_title}[ (({canonical_episode_title}))].{ext}
+```
+
+- With title: `K-ON!! #8 (Career!).mp4`
+- Without title: `K-ON!! #8.mp4`
+
+If `-o` is omitted, the default template is:
 
 ```
 {anime_title} #{episode} [{id}].{ext}
 ```
 
-which for K-ON!! Season 2 episode 8 resolves to something like:
+For K-ON!! Season 2, episode 8, this produces:
+
 
 ```
 K-ON!! #8 [7791].mp4
 ```
-
 ---
 
 ## Examples
