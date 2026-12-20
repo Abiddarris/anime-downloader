@@ -317,4 +317,141 @@ class NewFormatterConditionalTest {
                 formatter.format(Map.of())
         );
     }
+
+    @Test
+    void shouldRenderIfBranchWhenConditionIsPresentWithElseBlock() {
+        NewFormatter formatter = new NewFormatter(
+            "{name}[Hello, {name}!][Hello, guest!]");
+
+        assertEquals(
+            "Hello, Alice!",
+            formatter.format(Map.of("name", "Alice"))
+        );
+    }
+
+    @Test
+    void shouldRenderElseBranchWhenConditionIsEmptyNullOrMissing() {
+        NewFormatter formatter = new NewFormatter(
+            "{name}[Hello, {name}!][Hello, guest!]");
+
+        assertEquals(
+            "Hello, guest!",
+            formatter.format(Map.of("name", ""))
+        );
+
+        Map<String, Object> variables = new HashMap<>();
+        variables.put("name", null);
+        assertEquals(
+            "Hello, guest!",
+            formatter.format(variables)
+        );
+
+        assertEquals(
+            "Hello, guest!",
+            formatter.format(Map.of())
+        );
+    }
+
+    @Test
+    void shouldRenderElseBlockWithParentheses() {
+        NewFormatter formatter = new NewFormatter(
+            "{name}({name})(Unknown)");
+
+        assertEquals(
+            "Alice",
+            formatter.format(Map.of("name", "Alice"))
+        );
+
+        assertEquals(
+            "Unknown",
+            formatter.format(Map.of("name", ""))
+        );
+    }
+
+    @Test
+    void shouldAllowMixedDelimitersBetweenIfAndElseBlocks() {
+        NewFormatter squareThenParen = new NewFormatter(
+            "{name}[{name}](Unknown)");
+        assertEquals(
+            "Unknown",
+            squareThenParen.format(Map.of("name", ""))
+        );
+
+        NewFormatter parenThenSquare = new NewFormatter(
+            "{name}({name})[Unknown]");
+        assertEquals(
+            "Unknown",
+            parenThenSquare.format(Map.of("name", ""))
+        );
+    }
+
+    @Test
+    void shouldAllowEmptyElseBlock() {
+        NewFormatter formatter = new NewFormatter(
+            "Before{name}[{name}][]After");
+
+        assertEquals(
+            "BeforeAliceAfter",
+            formatter.format(Map.of("name", "Alice"))
+        );
+
+        assertEquals(
+            "BeforeAfter",
+            formatter.format(Map.of("name", ""))
+        );
+    }
+
+    @Test
+    void shouldEvaluateNestedConditionalInsideElseBlock() {
+        NewFormatter formatter = new NewFormatter(
+            "{first}[{first}]({second}[{second}][None])");
+
+        assertEquals(
+            "A",
+            formatter.format(Map.of("first", "A", "second", "B"))
+        );
+
+        assertEquals(
+            "B",
+            formatter.format(Map.of("first", "", "second", "B"))
+        );
+
+        assertEquals(
+            "None",
+            formatter.format(Map.of("first", "", "second", ""))
+        );
+    }
+
+    @Test
+    void shouldPreserveSurroundingLiteralsWithElseBlock() {
+        NewFormatter formatter = new NewFormatter(
+            "Start {name}[{name}][N/A] End");
+
+        assertEquals(
+            "Start N/A End",
+            formatter.format(Map.of("name", ""))
+        );
+    }
+
+    @Test
+    void shouldRejectUnclosedElseBlock() {
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> new NewFormatter("{condition}[if][else")
+        );
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> new NewFormatter("{condition}(if)(else")
+        );
+    }
+
+    @Test
+    void shouldRejectExtraBlockAfterElseBlock() {
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> new NewFormatter("{condition}[if][else][extra]")
+        );
+    }
+
 }

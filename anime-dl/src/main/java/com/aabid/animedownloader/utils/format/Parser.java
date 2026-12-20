@@ -17,42 +17,54 @@ class Parser {
         copyTokens.add(new Token(']', Token.Type.BRACKET_END));
 
         StatementGroup root = createGroupedStatement(copyTokens, '[', ']');
-        return createConditionals(root);
+        return attachStatementGroupToVariable(root);
     }
 
     @NonNull
-    private static StatementGroup createConditionals(@NonNull StatementGroup group) {
+    private static StatementGroup attachStatementGroupToVariable(@NonNull StatementGroup group) {
         List<@NonNull Statement> statements = group.getStatements();
-        List<@NonNull Statement> statementsWithConditional = new ArrayList<>();
+        List<@NonNull Statement> result = new ArrayList<>();
         for (int i = 0; i < statements.size(); i++) {
             Statement statement = statements.get(i);
-            if (!(statement instanceof StatementGroup statementGroup)) {
-                statementsWithConditional.add(statement);
+            if (!(statement instanceof StatementGroup ifBlock)) {
+                result.add(statement);
                 continue;
             }
 
-            if (statementsWithConditional.isEmpty()) {
+            if (result.isEmpty()) {
                 throw new IllegalArgumentException(String.format(
                         "Expected {...} before %s...%s",
-                        statementGroup.getDelimeterPair().getOpening(),
-                        statementGroup.getDelimeterPair().getClosing()
+                        ifBlock.getDelimeterPair().getOpening(),
+                        ifBlock.getDelimeterPair().getClosing()
                 ));
             }
 
-            Statement maybeVariable = statementsWithConditional.remove(statementsWithConditional.size() - 1);
+            Statement maybeVariable = result.remove(result.size() - 1);
             if (!(maybeVariable instanceof Variable)) {
                 throw new IllegalArgumentException(String.format(
                         "Expected {...} before %s...%s",
-                        statementGroup.getDelimeterPair().getOpening(),
-                        statementGroup.getDelimeterPair().getClosing()
+                        ifBlock.getDelimeterPair().getOpening(),
+                        ifBlock.getDelimeterPair().getClosing()
                 ));
             }
 
-            StatementGroup statementWithResolvedConditional = createConditionals(statementGroup);
-            statementsWithConditional.add(new Conditional(maybeVariable, statementWithResolvedConditional));
+            StatementGroup elseBlock = null;
+            if (i + 1 < statements.size()) {
+                Statement nextStatement = statements.get(i + 1);
+                elseBlock = (nextStatement instanceof StatementGroup) ? (StatementGroup)nextStatement : null;
+
+                if (elseBlock != null) i++;
+            }
+
+            ifBlock = attachStatementGroupToVariable(ifBlock);
+            if (elseBlock != null) {
+                elseBlock = attachStatementGroupToVariable(elseBlock);
+            }
+
+            result.add(new Conditional(maybeVariable, ifBlock, elseBlock));
         }
 
-        return new StatementGroup(statementsWithConditional, new DelimeterPair('[', ']'));
+        return new StatementGroup(result, new DelimeterPair('[', ']'));
     }
 
     @Nullable
