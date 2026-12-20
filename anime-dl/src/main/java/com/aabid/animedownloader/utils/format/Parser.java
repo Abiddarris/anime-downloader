@@ -2,6 +2,8 @@ package com.aabid.animedownloader.utils.format;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -181,7 +183,8 @@ class Parser {
                 }
 
                 tokens.remove(0);
-                return new Variable(variable.toString());
+
+                return createVariable(variable.toString());
             } else if (token.getType() == Type.LITERAL) {
                 if (!insideBracket) {
                     return null;
@@ -195,5 +198,26 @@ class Parser {
         }
 
         throw new IllegalArgumentException("Missing }");
+    }
+
+    private static @NonNull Variable createVariable(String str) {
+        String[] variableStrings = str.split(Pattern.quote("|"));
+        if (variableStrings.length == 0) {
+            throw new IllegalArgumentException("Variable expression cannot contain only fallback delimiters");
+        }
+
+        if (variableStrings.length == 1) {
+            if (str.contains("|")) {
+                throw new IllegalArgumentException("Fallback expression must contain at least two variables: " + str);
+            }
+
+            return new TransformableVariable(str);
+        }
+
+        List<@NonNull TransformableVariable> variables = Stream.of(variableStrings)
+            .map(TransformableVariable::new)
+            .toList();
+
+        return new VariableWithFallback(variables);
     }
 }

@@ -11,13 +11,13 @@ class Conditional implements Statement {
     private final Statement condition;
 
     @NonNull
-    private final StatementGroup ifBlock;
+    private final Statement ifBlock;
 
     @Nullable
-    private final StatementGroup elseBlock;
+    private final Statement elseBlock;
 
-    public Conditional(@NonNull Statement condition, @NonNull StatementGroup ifBlock,
-                       @Nullable StatementGroup elseBlock) {
+    public Conditional(@NonNull Statement condition, @NonNull Statement ifBlock,
+                       @Nullable Statement elseBlock) {
         this.condition = condition;
         this.ifBlock = ifBlock;
         this.elseBlock = elseBlock;
