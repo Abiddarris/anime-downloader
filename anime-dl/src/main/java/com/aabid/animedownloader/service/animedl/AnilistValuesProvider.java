@@ -47,6 +47,7 @@ public class AnilistValuesProvider extends DefaultValuesProvider {
         try {
             AnimeMetadata metadata = anilistService.getMetadata(info.getAnilistId());
             values.put("anime_title", metadata.getRomajiTitle());
+            values.put("romaji_anime_title", metadata.getRomajiTitle());
             values.put("english_anime_title", metadata.getEnglishTitle());
             values.put("native_anime_title", metadata.getNativeTitle());
         } catch (IOException e) {
