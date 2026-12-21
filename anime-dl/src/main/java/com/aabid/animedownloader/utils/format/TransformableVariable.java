@@ -55,6 +55,33 @@ class TransformableVariable implements Variable {
                 continue;
             }
 
+            if (component.startsWith("0")) {
+                String rawComponent = component;
+                component = component.substring(1);
+                if (component.startsWith("0")) {
+                    throw new IllegalArgumentException(
+                        "Invalid zero-padding transformation '" + rawComponent + "': duplicate leading zero is not allowed"
+                    );
+                }
+
+                try {
+                    int length = Integer.parseInt(component);
+                    if (length < 0) {
+                        throw new IllegalArgumentException(
+                            "Invalid zero-padding width in '" + rawComponent + "': width " + length + " must be non-negative"
+                        );
+                    }
+
+                    transformations.add(new IntegerPaddingTransformation(length));
+                    continue;
+                } catch (NumberFormatException e) {
+                    throw new IllegalArgumentException(
+                        "Invalid zero-padding transformation '" + rawComponent + "': expected an integer width",
+                        e
+                    );
+                }
+            }
+
             try {
                 Justify justify = null;
                 if (component.startsWith("<")) {
@@ -83,9 +110,32 @@ class TransformableVariable implements Variable {
 
         checkNoTwoCaseTransformations(transformations);
         checkNoTwoWidthTransformations(transformations);
+        checkNoTwoIntegerPaddingTransformations(transformations);
+        checkNoOnlyIntegerPaddingTransformationsIfPresent(transformations);
 
         return transformations;
     }
+
+    private void checkNoOnlyIntegerPaddingTransformationsIfPresent(List<Transformation> transformations) {
+        if (transformations.stream().noneMatch(t -> t instanceof IntegerPaddingTransformation)) {
+            return;
+        }
+
+        if (transformations.size() >= 2) {
+            throw new IllegalArgumentException(
+                "Integer padding cannot be combined with other transformations"
+            );
+        }
+    }
+
+    private void checkNoTwoIntegerPaddingTransformations(List<Transformation> transformations) {
+        if (transformations.stream()
+            .filter(t -> t instanceof IntegerPaddingTransformation)
+            .count() > 1) {
+            throw new IllegalArgumentException("only one width transformation can be specified");
+        }
+    }
+
 
     private void checkNoTwoWidthTransformations(List<Transformation> transformations) {
         if (transformations.stream()
