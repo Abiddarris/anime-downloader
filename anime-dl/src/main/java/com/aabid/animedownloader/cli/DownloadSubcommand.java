@@ -57,7 +57,8 @@ public class DownloadSubcommand extends BaseSubcommand {
     @Option(
         names = {"-o", "--output"},
         description = "Output file name (default: ${DEFAULT-VALUE})",
-        defaultValue = "{anime_title} #{episode} [[{id}]].{ext}",
+        defaultValue = "{romaji_anime_title|english_anime_title|tryembed_anime_title}" +
+                       " #{episode:02}{canonical_episode_title}[ (({canonical_episode_title}))] [[{id}]].{ext}",
         converter = OutputFormatterConverter.class,
         paramLabel = "output"
     )
