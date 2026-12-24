@@ -213,8 +213,8 @@ public class DownloadService {
         headers.add("Accept: */*");
         headers.add("Accept-Language: en-US,en;q=0.9");
         // headers.add("Accept-Encoding: gzip, deflate, br, zstd");
-        headers.add("Origin: https://tryembed.us.cc");
-        headers.add("Referer: https://tryembed.us.cc/");
+        headers.add("Origin: https://tryembed.site");
+        headers.add("Referer: https://tryembed.site/");
         headers.add("Connection: keep-alive");
         headers.add("Sec-Fetch-Dest: empty");
         headers.add("Sec-Fetch-Mode: cors");

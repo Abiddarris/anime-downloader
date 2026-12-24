@@ -23,7 +23,7 @@ import okhttp3.HttpUrl;
 class TryembedUrls {
 
     private static final String SCHEME = "https";
-    private static final String HOST = "tryembed.us.cc";
+    private static final String HOST = "tryembed.site";
 
     @NonNull
     @SuppressWarnings("null")

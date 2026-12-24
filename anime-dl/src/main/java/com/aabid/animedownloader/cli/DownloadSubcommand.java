@@ -37,7 +37,7 @@ import picocli.CommandLine.Parameters;
 
 @Command(
     name = "download",
-    description = "Download an anime episode from tryembed.us.cc",
+    description = "Download an anime episode from tryembed.site",
     mixinStandardHelpOptions = true,
     versionProvider = VersionProvider.class
 )

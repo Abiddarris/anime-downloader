@@ -1,6 +1,6 @@
 # anime-downloader (`anime-dl`)
 
-A CLI tool to search, inspect, and download anime episodes from `tryembed.us.cc` using AniList IDs.
+A CLI tool to search, inspect, and download anime episodes from `tryembed.site` using AniList IDs.
 
 ## Features
 
@@ -99,11 +99,11 @@ Requires JDK 17+.
 
 ```
 Usage: anime-downloader [-hV] [COMMAND]
-Download anime from tryembed.us.cc
+Download anime from tryembed.site
   -h, --help      Show this help message and exit.
   -V, --version   Print version information and exit.
 Commands:
-  download  Download an anime episode from tryembed.us.cc
+  download  Download an anime episode from tryembed.site
   info      Fetch and display available servers and qualities for an episode
   search    Search for anime on AniList by name or keyword.
 ```
@@ -152,7 +152,7 @@ Download an episode to local storage.
 Usage: anime-downloader download [-hSvV] [--[no-]overwrite] [-a=<archive>] [--connect-timeout=mills] [-o=output]
                                  [--read-timeout=mills] [--write-timeout=mills] [-Q=quality]... [-s=serverId]... <animeId>
                                  <episodes>
-Download an anime episode from tryembed.us.cc
+Download an anime episode from tryembed.site
       <animeId>              AniList anime ID
       <episodes>             Episode number
   -a, --download-archive=<archive>

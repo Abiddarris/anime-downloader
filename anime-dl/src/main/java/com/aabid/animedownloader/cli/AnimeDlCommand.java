@@ -23,7 +23,7 @@ import picocli.CommandLine.Spec;
 
 @Command(
     name = "anime-downloader",
-    description = "Download anime from tryembed.us.cc",
+    description = "Download anime from tryembed.site",
     mixinStandardHelpOptions = true,
     usageHelpAutoWidth = true,
     subcommands = {DownloadSubcommand.class, InfoSubcommand.class, SearchSubcommand.class},
