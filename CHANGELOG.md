@@ -1,4 +1,14 @@
 
+## [0.9.1] - 2026-12-24
+
+### 🐛 Bug Fixes
+
+- Use new tryembed domain
+
+### 📚 Documentation
+
+- Update README.md
+
 ## [0.9.0] - 2026-12-19
 
 ### 🚀 Features
