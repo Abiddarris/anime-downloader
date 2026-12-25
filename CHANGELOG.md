@@ -1,4 +1,10 @@
 
+## [0.9.2] - 2026-12-25
+
+### 🐛 Bug Fixes
+
+- Download and merge separate audio stream for kekka server
+
 ## [0.9.1] - 2026-12-24
 
 ### 🐛 Bug Fixes
