@@ -21,19 +21,24 @@ import com.aabid.animedownloader.service.ytdlp.Progress;
 import com.aabid.animedownloader.service.ytdlp.ProgressListener;
 import com.aabid.animedownloader.service.ytdlp.Progress.State;
 import com.aabid.animedownloader.utils.ByteFormat;
+import org.jspecify.annotations.NonNull;
 
 class DownloadProgressPrinter implements ProgressListener {
 
-    private PrintWriter out;
+    private final PrintWriter out;
 
-    public DownloadProgressPrinter(PrintWriter out) {
+    @NonNull
+    private final String downloadCompleteMessage;
+
+    public DownloadProgressPrinter(PrintWriter out, @NonNull String downloadCompleteMessage) {
         this.out = out;
+        this.downloadCompleteMessage = downloadCompleteMessage;
     }
 
     @Override
     public void onProgressUpdate(Progress progress) {
         if (progress.getState() == State.FINISHED) {
-            out.print("\r[Status] Download completed successfully.\033[K\n");
+            out.print("\r" + downloadCompleteMessage + "\033[K\n");
             out.flush();
 
             return;

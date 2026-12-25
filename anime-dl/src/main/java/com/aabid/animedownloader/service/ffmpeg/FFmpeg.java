@@ -70,4 +70,25 @@ public class FFmpeg {
             Thread.currentThread().interrupt();
         }
     }
+    public void mergeAudioAndVideoStream(@NonNull Path videoStream, @NonNull Path audioStream, @NonNull Path dest) throws FFmpegNotFoundException {
+        AccumulateStreamConsumer errorStream = new AccumulateStreamConsumer();
+        ArgumentBuilder argumentBuilder = new ArgumentBuilder()
+            .addOption("-i", "file:" + videoStream.toFile().getAbsolutePath())
+            .addOption("-i", "file:" + audioStream.toFile().getAbsolutePath())
+            .addOption("-map", "0:v:0")
+            .addOption("-map", "1:a:0")
+            .addOption("-c", "copy")
+            .setPositionalArguments("file:" + dest.toFile().getAbsolutePath());
+        try {
+            Program program = invoker.invoke(new AccumulateStreamConsumer(), errorStream, argumentBuilder.build());
+            int exitCode = program.getExitCode();
+            if (exitCode != 0) {
+                throw new FFmpegException("ffmpeg exit with non zero code (" + exitCode + "): " + errorStream.toString());
+            }
+        } catch (IOException e) {
+            throw new FFmpegNotFoundException("FFmpeg not found", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
 }

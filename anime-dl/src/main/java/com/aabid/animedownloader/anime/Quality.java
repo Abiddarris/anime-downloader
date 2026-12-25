@@ -16,6 +16,7 @@
 package com.aabid.animedownloader.anime;
 
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 public class Quality {
 
@@ -28,13 +29,18 @@ public class Quality {
     private final int resolution;
 
     @NonNull
-    private final String link;
+    private final String videoStream;
 
-    public Quality(@NonNull String name, @NonNull StreamType type, int resolution, @NonNull String link) {
+    @Nullable
+    private final String audioStream;
+
+    public Quality(@NonNull String name, @NonNull StreamType type, int resolution,
+                   @NonNull String videoStream, @Nullable String audioStream) {
         this.name = name;
         this.type = type;
         this.resolution = resolution;
-        this.link = link;
+        this.videoStream = videoStream;
+        this.audioStream = audioStream;
     }
 
     @NonNull
@@ -46,16 +52,20 @@ public class Quality {
         return resolution;
     }
 
-    @Override
-    public String toString() {
-        return name;
-    }
-
-    public StreamType getType() {
+    public @NonNull StreamType getType() {
         return type;
     }
 
-    public String getLink() {
-        return link;
+    public @NonNull String getVideoStream() {
+        return videoStream;
+    }
+
+    public @Nullable String getAudioStream() {
+        return audioStream;
+    }
+
+    @Override
+    public String toString() {
+        return name;
     }
 }

@@ -108,7 +108,7 @@ public class DownloadService {
         log.debug("Using quality: {}", quality);
         out.printf("Resolving stream link for '%s'%n", quality.getName());
 
-        String link = quality.getLink();
+        String link = quality.getVideoStream();
 
         out.printf(
             "Fetching anime metadata for %d (AniList ID)%n",
@@ -126,20 +126,57 @@ public class DownloadService {
             }
         }
 
-
         out.println("Passing stream link to yt-dlp for download");
 
         if (!request.isSimulate()) {
-            Path video = invokeYtDlp(request, link, Path.of(output));
+            out.println("Downloading video...");
+
+            Path video = invokeYtDlp(request, link, Path.of(output),
+                "Video stream download completed successfully");
+            Path audio = null;
+
+            if (quality.getAudioStream() != null) {
+                out.println("Downloading audio stream...");
+                audio = invokeYtDlp(
+                    request, quality.getAudioStream(),
+                    video.resolveSibling("audio-" + video.getFileName()),
+                    "Audio stream download completed successfully"
+                );
+            }
+
             downloadSubtitle(episode, selection.getServer(), video);
 
             if (hasFakePNGFragment) {
                 handleFakeFragment(video);
             }
+
+            if (audio != null) {
+                mergeAudioAndVideo(video, audio);
+            }
         }
 
         archive.store(AnilistID.of(request.getAnimeId()), request.getEpisodeId());
         log.debug("Archived episode {} for anime {} (AniList ID)", request.getEpisodeId(), request.getAnimeId());
+    }
+
+    private void mergeAudioAndVideo(@NonNull Path video, @NonNull Path audio) throws IOException {
+        Path tempVideo = resolveTempFileFor(video);
+        move(video, tempVideo);
+
+        out.println("Merging video and audio stream...");
+
+        try {
+            ffmpeg.mergeAudioAndVideoStream(tempVideo, audio, video);
+        } catch (FFmpegException e) {
+            try {
+                move(tempVideo, video);
+            } catch (FileAlreadyExistsException ignored) {
+            }
+            throw e;
+        }
+
+        delete(tempVideo);
+        delete(audio);
     }
 
     private void handleFakeFragment(Path video) throws IOException {
@@ -192,7 +229,8 @@ public class DownloadService {
 
     }
 
-    private Path invokeYtDlp(DownloadRequest request, String url, Path dest) throws IOException, YtDlpInvocationException,
+    private Path invokeYtDlp(DownloadRequest request, String url, Path dest,
+                             @NonNull String downloadCompleteMessage) throws IOException, YtDlpInvocationException,
              InterruptedException, HttpException {
         List<String> headers = createHeaders();
 
@@ -203,7 +241,7 @@ public class DownloadService {
             .setBuffersize(1024 * 16)
             .build();
 
-        DownloadProgressPrinter printer = new DownloadProgressPrinter(out);
+        DownloadProgressPrinter printer = new DownloadProgressPrinter(out, downloadCompleteMessage);
         return ytDlpService.download(configuration, url, dest, printer);
     }
 

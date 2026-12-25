@@ -22,6 +22,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
+import io.lindstrom.m3u8.model.AlternativeRendition;
+import io.lindstrom.m3u8.model.MediaType;
 import org.jetbrains.annotations.NotNull;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -252,7 +254,7 @@ class TryEmbedEpisode extends Episode {
                     String directLink = resolveDirectLink(quality);
                     qualities.add(new Quality(
                         quality.getName(), tryEmbedServer.getType(),
-                        parseResolutionFromName(quality.getName()), directLink
+                        parseResolutionFromName(quality.getName()), directLink, null
                     ));
                 } catch (IOException | AnimeServiceException e) {
                     log.error("Failed to resolve direct link for quality: {}", quality.getName(), e);
@@ -293,19 +295,26 @@ class TryEmbedEpisode extends Episode {
                 if (!isMasterPlaylist(m3u8)) {
                     qualities.add(new Quality(
                         quality.getName(), tryEmbedServer.getType(),
-                        parseResolutionFromName(quality.getName()), directLink
+                        parseResolutionFromName(quality.getName()), directLink, null
                     ));
                     continue;
                 }
 
                 MultivariantPlaylistParser masterParser = new MultivariantPlaylistParser(ParsingMode.LENIENT);
                 MultivariantPlaylist master = masterParser.readPlaylist(m3u8);
+                AlternativeRendition defaultAudio = master.alternativeRenditions()
+                    .stream()
+                    .filter(alternativeRendition -> alternativeRendition.type() == MediaType.AUDIO)
+                    .filter(alternativeRendition -> alternativeRendition.autoSelect().orElse(false))
+                    .findFirst()
+                    .orElse(null);
 
                 for (Variant variant : master.variants()) {
                     qualities.add(new Quality(
                         variant.resolution().get().height() + "p",
                         tryEmbedServer.getType(),
-                        variant.resolution().get().height(), TryembedUrls.resolveURL(variant.uri()).toString()
+                        variant.resolution().get().height(), TryembedUrls.resolveURL(variant.uri()).toString(),
+                        defaultAudio == null ? null : defaultAudio.uri().orElse(null)
                     ));
                 }
             } catch (IOException | AnimeServiceException e) {
