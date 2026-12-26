@@ -21,7 +21,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
+import com.aabid.animedownloader.utils.CellStyle;
+import com.aabid.animedownloader.utils.TableUI;
+import com.abiddarris.common.utils.ListBuilder;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -91,27 +95,46 @@ public class InfoSubcommand extends BaseSubcommand {
                 .filter(Objects::nonNull)
                 .toList();
 
-        Map<ServerInfo, List<Quality>> qualities = fetchQualities(episode, servers);
+        Map<Server, List<Quality>> qualities = fetchQualities(episode, servers);
+        TableUI tableUI = new TableUI();
+        CellStyle headerStyle = new CellStyle();
+        headerStyle.getBorder().setBorderBottom("-");
+
+        tableUI.setText(0, 0, "No", headerStyle);
+        tableUI.setText(0, 1, "Server Name", headerStyle);
+        tableUI.setText(0, 2, "Server Id", headerStyle);
+        tableUI.setText(0, 3, "Quality", headerStyle);
+        tableUI.setText(0, 4, "Subtitles", headerStyle);
 
         String formatting = "%-4s %-13s %-13s %-8s\n";
-        out.printf(formatting, "No", "Server Name", "Server Id", "Quality");
-        out.println("-".repeat(45));
-        int no = 0;
 
-        for (ServerInfo serverInfo : qualities.keySet()) {
-            for (Quality quality : qualities.get(serverInfo)) {
-                out.printf(formatting, ++no, serverInfo.getName(), serverInfo.getId(), quality.getName());
+        int no = 0;
+        for (Server server : qualities.keySet()) {
+            ServerInfo serverInfo = server.getInfo();
+            for (Quality quality : qualities.get(server)) {
+                no++;
+
+                String subtitle = server.getCaptions()
+                    .stream()
+                    .map(caption -> String.format("%s [%s]", caption.getName(), caption.getId()))
+                    .collect(Collectors.joining("\n"));
+
+                tableUI.setText(no, 0, String.valueOf(no));
+                tableUI.setText(no, 1, serverInfo.getName());
+                tableUI.setText(no, 2, serverInfo.getId());
+                tableUI.setText(no, 3, quality.getName());
+                tableUI.setText(no, 4, subtitle);
             }
         }
+        out.println(tableUI.toString());
 
         return 0;
     }
 
-    private Map<ServerInfo,List<Quality>> fetchQualities(Episode episode, List<Server> servers) throws IOException, AnimeServiceException {
-        Map<ServerInfo, List<Quality>> serverQualities = new LinkedHashMap<>();
+    private Map<Server, List<Quality>> fetchQualities(Episode episode, List<Server> servers) throws IOException, AnimeServiceException {
+        Map<Server, List<Quality>> serverQualities = new LinkedHashMap<>();
         for (Server server : servers) {
-            ServerInfo serverInfo = server.getInfo();
-            serverQualities.put(serverInfo, episode.resolveQualities(server));
+            serverQualities.put(server, episode.resolveQualities(server));
         }
         return serverQualities;
     }
