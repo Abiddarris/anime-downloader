@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
+import com.aabid.animedownloader.anime.StreamType;
 import com.aabid.animedownloader.utils.CellStyle;
 import com.aabid.animedownloader.utils.TableUI;
 import com.abiddarris.common.utils.ListBuilder;
@@ -104,9 +105,8 @@ public class InfoSubcommand extends BaseSubcommand {
         tableUI.setText(0, 1, "Server Name", headerStyle);
         tableUI.setText(0, 2, "Server Id", headerStyle);
         tableUI.setText(0, 3, "Quality", headerStyle);
-        tableUI.setText(0, 4, "Subtitles", headerStyle);
-
-        String formatting = "%-4s %-13s %-13s %-8s\n";
+        tableUI.setText(0, 4, "Type", headerStyle);
+        tableUI.setText(0, 5, "Subtitles", headerStyle);
 
         int no = 0;
         for (Server server : qualities.keySet()) {
@@ -123,12 +123,21 @@ public class InfoSubcommand extends BaseSubcommand {
                 tableUI.setText(no, 1, serverInfo.getName());
                 tableUI.setText(no, 2, serverInfo.getId());
                 tableUI.setText(no, 3, quality.getName());
-                tableUI.setText(no, 4, subtitle);
+                tableUI.setText(no, 4, getTypeName(quality.getType()));
+                tableUI.setText(no, 5, subtitle);
             }
         }
-        out.println(tableUI.toString());
+        out.println(tableUI);
 
         return 0;
+    }
+
+    private String getTypeName(@NonNull StreamType type) {
+        return switch(type) {
+            case HLS -> "HLS";
+            case MP4 -> "MP4";
+            case UNKNOWN -> "Unknown";
+        };
     }
 
     private Map<Server, List<Quality>> fetchQualities(Episode episode, List<Server> servers) throws IOException, AnimeServiceException {
