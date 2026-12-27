@@ -9,7 +9,7 @@ A CLI tool to search, inspect, and download anime episodes from `tryembed.site` 
 - Choose preferred servers and resolutions with fallback support
 - Download closed captions alongside the video when available
 - Customize output filenames with format keys and text transformations
-
+ 
 ---
 
 ## Installation
@@ -18,22 +18,22 @@ Distributed as a pre-compiled application bundle via Gradle.
 
 1. Go to the [Releases](../../releases) page
 2. Download the archive for your platform:
-   - `anime-dl-0.9.0.zip`
-   - `anime-dl-0.9.0.tar`
+   - `anime-dl-0.10.0.zip`
+   - `anime-dl-0.10.0.tar`
 3. Extract the archive:
 
 ```bash
 # ZIP
-unzip anime-dl-0.9.0.zip
+unzip anime-dl-0.10.0.zip
 
 # TAR
-tar -xvf anime-dl-0.9.0.tar
+tar -xvf anime-dl-0.10.0.tar
 ```
 
 4. Run the binary:
 
 ```bash
-cd anime-dl-0.9.0/bin
+cd anime-dl-0.10.0/bin
 ./anime-dl --help
 ```
 
@@ -161,7 +161,8 @@ Download an anime episode from tryembed.site
       --connect-timeout=mills
                              Connection timeout in milliseconds. 0 for no timeout (default: 10000)
   -h, --help                 Show this help message and exit.
-  -o, --output=output        Output file name (default: {anime_title} #{episode} [[{id}]].{ext})
+  -o, --output=output        Output file name (default: {romaji_anime_title|english_anime_title|tryembed_anime_title} 
+                              #{episode:02}{canonical_episode_title}[ (({canonical_episode_title}))] [[{id}]].{ext})
       --[no-]overwrite       Overwrite existing files (default: --no-overwrite)
   -Q, --quality=quality      Video resolution (e.g. any, worst, best, none, 1080p, 720p, 360p). Can be specified multiple times for
                                fallback (default: any)
@@ -190,6 +191,7 @@ The `-o`/`--output` flag accepts a template string using these placeholders:
 | Placeholder                 | Description                                                  |
 |-----------------------------|--------------------------------------------------------------|
 | `{anime_title}`             | Romaji title from AniList (falls back to the tryembed title) |
+| `{romaji_anime_title}`      | Romaji title from AniList (empty if unavailable)             |
 | `{english_anime_title}`     | English title from AniList                                   |
 | `{native_anime_title}`      | Native title from AniList                                    |
 | `{tryembed_anime_title}`    | Title from the tryembed source                               |
@@ -206,6 +208,7 @@ The `-o`/`--output` flag accepts a template string using these placeholders:
 - **Width:** `{anime_title:20}` — truncates to at most 20 characters
 - **Case:** `{anime_title:upper}`, `{anime_title:lower}`
 - **Justify:** `{anime_title:<20}` (left), `{anime_title:>20}` (right) — pads or truncates to 20 characters
+- **Zero-padding:** `{episode:02}` — pads an integer with leading zeros to the specified width (e.g., `{episode:02}`: `2` → `02`, `{episode:03}`: `2` → `002`)
 
 Transformations can be chained, e.g., `{anime_title:upper:20}`. To include literal curly brackets, double them: `{{` and `}}`.
 
@@ -213,17 +216,18 @@ Transformations can be chained, e.g., `{anime_title:upper:20}`. To include liter
 
 Render part of the template only when a placeholder has a value:
 
-
 ```
-{condition}[statement]
-{condition}(statement)
+{condition}[if-block]
+{condition}[if-block][else-block]   # else-block is optional
+{condition}(if-block)
+{condition}(if-block)(else-block)   # else-block is optional
 ```
 
-- A `statement` can contain literal text, placeholders, or nested conditionals.
+- An `if-block` or `else-block` can contain literal text, placeholders, or nested conditionals.
+- A second block (`[else-block]` or `(else-block)`) is optional and renders when `condition` is empty/falsy.
 - Because `[[` and `((` are escape sequences for literal brackets, use the alternate delimiter when nesting conditionals (e.g., `(...)` inside `[...]`, or vice versa) to avoid parser ambiguity.
 
 Example:
-
 
 ```
 {anime_title} #{episode}{canonical_episode_title}[ (({canonical_episode_title}))].{ext}
@@ -232,19 +236,46 @@ Example:
 - With title: `K-ON!! #8 (Career!).mp4`
 - Without title: `K-ON!! #8.mp4`
 
+With an `else` branch (e.g., preferring the English title, falling back to Romaji):
+
+```
+{english_anime_title}[{english_anime_title}][{anime_title}] #{episode}.{ext}
+```
+
+- With English title: `K-ON! Season 2 #8.mp4`
+- Without English title: `K-ON!! #8.mp4`
+
+**Fallback chains**
+
+For simple fallbacks like the `else` example above, you can use a fallback chain instead by separating placeholders with `|`. It evaluates left to right and uses the first variable with a value:
+
+```
+{first|second|...|last}
+```
+
+The previous example can be shortened to:
+
+```
+{english_anime_title|anime_title} #{episode}.{ext}
+```
+
+Transformations are still supported on each branch individually, e.g.:
+
+```
+{english_anime_title:upper|anime_title:20|tryembed_anime_title}
+```
+
 If `-o` is omitted, the default template is:
 
 ```
-{anime_title} #{episode} [{id}].{ext}
+{romaji_anime_title|english_anime_title|tryembed_anime_title} #{episode:02}{canonical_episode_title}[ (({canonical_episode_title}))] [[{id}]].{ext}
 ```
 
 For K-ON!! Season 2, episode 8, this produces:
 
-
 ```
-K-ON!! #8 [7791].mp4
+K-ON!! #08 (Career!) [7791].mp4
 ```
----
 
 ## Examples
 
