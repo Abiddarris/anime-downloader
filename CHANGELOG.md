@@ -1,4 +1,20 @@
 
+## [0.10.0] - 2026-12-27
+
+### 🚀 Features
+
+- Add else branch support to conditional blocks
+- Add variable fallback chains with per-branch transformations
+- Add `romaji_anime_title` placeholder
+- Add integer zero-padding transformation
+- Update default filename template
+- Add subtitles column to info subcommand table
+- Add type column to info subcommand table
+
+### 📚 Documentation
+
+- Update README.md
+
 ## [0.9.2] - 2026-12-25
 
 ### 🐛 Bug Fixes
