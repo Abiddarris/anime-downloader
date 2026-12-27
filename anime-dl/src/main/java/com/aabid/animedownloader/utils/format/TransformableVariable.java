@@ -55,7 +55,7 @@ class TransformableVariable implements Variable {
                 continue;
             }
 
-            if (component.startsWith("0")) {
+            if (!component.equals("0") && component.startsWith("0")) {
                 String rawComponent = component;
                 component = component.substring(1);
                 if (component.startsWith("0")) {
