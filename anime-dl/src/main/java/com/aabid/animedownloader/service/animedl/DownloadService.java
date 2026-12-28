@@ -126,9 +126,8 @@ public class DownloadService {
             }
         }
 
-        out.println("Passing stream link to yt-dlp for download");
-
         if (request.isSimulate()) {
+            out.println("Would download: " + output.replace("%(ext)s", "<ext>"));
             return;
         }
 
