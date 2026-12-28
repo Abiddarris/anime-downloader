@@ -100,7 +100,8 @@ public class DownloadService {
         Episode episode = source.queryEpisode(request.getAnimeId(), request.getEpisodeId());
         EpisodeInfo episodeInfo = episode.getEpisodeInfo();
 
-        out.printf("Found: %s — Episode %d%n", episodeInfo.getAnimeTitle(), request.getEpisodeId());
+        String title = episodeInfo.getAnimeTitle();
+        out.printf("Found: %sEpisode %d%n", title == null ? "" : title + " — ", request.getEpisodeId());
 
         Selection selection = request.getStreamSelector().select(episode);
         Quality quality = selection.getQuality();

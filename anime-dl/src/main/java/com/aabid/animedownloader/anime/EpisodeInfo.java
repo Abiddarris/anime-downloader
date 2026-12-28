@@ -15,17 +15,17 @@
  */
 package com.aabid.animedownloader.anime;
 
-import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 public class EpisodeInfo {
 
     private final int anilistId;
     private final int episode;
 
-    @NonNull
+    @Nullable
     private final String title;
 
-    public EpisodeInfo(int anilistId, int episode, @NonNull String title) {
+    public EpisodeInfo(int anilistId, int episode, @Nullable String title) {
         this.anilistId = anilistId;
         this.episode = episode;
         this.title = title;
@@ -39,7 +39,7 @@ public class EpisodeInfo {
         return episode;
     }
 
-    @NonNull
+    @Nullable
     public String getAnimeTitle() {
         return title;
     }
