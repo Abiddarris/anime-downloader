@@ -128,31 +128,33 @@ public class DownloadService {
 
         out.println("Passing stream link to yt-dlp for download");
 
-        if (!request.isSimulate()) {
-            out.println("Downloading video...");
+        if (request.isSimulate()) {
+            return;
+        }
 
-            Path video = invokeYtDlp(request, link, Path.of(output),
-                "Video stream download completed successfully");
-            Path audio = null;
+        out.println("Downloading video...");
 
-            if (quality.getAudioStream() != null) {
-                out.println("Downloading audio stream...");
-                audio = invokeYtDlp(
-                    request, quality.getAudioStream(),
-                    video.resolveSibling("audio-" + video.getFileName()),
-                    "Audio stream download completed successfully"
-                );
-            }
+        Path video = invokeYtDlp(request, link, Path.of(output),
+            "Video stream download completed successfully");
+        Path audio = null;
 
-            downloadSubtitle(episode, selection.getServer(), video);
+        if (quality.getAudioStream() != null) {
+            out.println("Downloading audio stream...");
+            audio = invokeYtDlp(
+                request, quality.getAudioStream(),
+                video.resolveSibling("audio-" + video.getFileName()),
+                "Audio stream download completed successfully"
+            );
+        }
 
-            if (hasFakePNGFragment) {
-                handleFakeFragment(video);
-            }
+        downloadSubtitle(episode, selection.getServer(), video);
 
-            if (audio != null) {
-                mergeAudioAndVideo(video, audio);
-            }
+        if (hasFakePNGFragment) {
+            handleFakeFragment(video);
+        }
+
+        if (audio != null) {
+            mergeAudioAndVideo(video, audio);
         }
 
         archive.store(AnilistID.of(request.getAnimeId()), request.getEpisodeId());
