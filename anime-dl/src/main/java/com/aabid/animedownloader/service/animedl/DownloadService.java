@@ -111,8 +111,8 @@ public class DownloadService {
         String link = quality.getVideoStream();
 
         out.printf(
-            "Fetching anime metadata for %d (AniList ID)%n",
-            request.getEpisodeId(), request.getAnimeId()
+            "Fetching metadata for anime %d (AniList ID), episode %d%n",
+            request.getAnimeId(), request.getEpisodeId()
         );
 
         String output = request.getOutputNameGenerator().generate(episodeInfo, selection);
