@@ -117,6 +117,8 @@ public class DownloadService {
         );
 
         String output = request.getOutputNameGenerator().generate(episodeInfo, selection);
+        output = output.replace("%", "%%");
+        output = output.replace(DefaultValuesProvider.TEMPORARY_YTDLP_EXT_PLACEHOLDER, "%(ext)s");
 
         boolean hasFakePNGFragment = false;
         if (quality.getType() == StreamType.HLS) {
