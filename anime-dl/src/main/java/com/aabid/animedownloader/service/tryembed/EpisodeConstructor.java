@@ -15,16 +15,6 @@
  */
 package com.aabid.animedownloader.service.tryembed;
 
-import java.io.IOException;
-import java.util.List;
-import java.util.Objects;
-import java.util.function.Predicate;
-
-import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import com.aabid.animedownloader.anime.AnimeNotFoundException;
 import com.aabid.animedownloader.anime.Caption;
 import com.aabid.animedownloader.anime.EpisodeInfo;
@@ -34,6 +24,17 @@ import com.aabid.animedownloader.anime.ServerInfo;
 import com.aabid.animedownloader.anime.StreamType;
 import com.aabid.animedownloader.service.tryembed.ApiResponse.Provider;
 import com.aabid.animedownloader.service.tryembed.ApiResponse.StreamQuality;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Predicate;
 
 class EpisodeConstructor {
 
@@ -100,15 +101,23 @@ class EpisodeConstructor {
 
     @NonNull
     private static List<@NonNull Caption> createCaptions(@NonNull List<ApiResponse.Caption> captions) {
+        Set<String> usedIds = new HashSet<>();
         return captions.stream()
-                .map(EpisodeConstructor::createCaption)
+                .map(caption -> EpisodeConstructor.createCaption(caption, usedIds))
                 .toList();
     }
 
     @NonNull
-    private static Caption createCaption(ApiResponse.Caption caption) {
+    private static Caption createCaption(ApiResponse.Caption caption, Set<String> usedIds) {
+        String lang = caption.lang;
+        for (int i = 2; usedIds.contains(lang); i++) {
+            lang = caption.lang + "." + i;
+        }
+
+        usedIds.add(lang);  
+
         return new Caption(
-            caption.label, caption.lang, caption.url, caption.format
+            caption.label, lang, caption.url, caption.format
         );
     }
 
