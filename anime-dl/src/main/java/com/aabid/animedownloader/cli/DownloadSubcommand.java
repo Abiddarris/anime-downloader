@@ -15,25 +15,39 @@
  */
 package com.aabid.animedownloader.cli;
 
-import java.util.ArrayList;
-import java.util.List;
-
-import com.aabid.animedownloader.cli.converter.DownloadArchiveConverter;
-import com.aabid.animedownloader.service.animedl.*;
-import com.aabid.animedownloader.service.ffmpeg.FFmpegNotFoundException;
-import org.jspecify.annotations.NonNull;
-
 import com.aabid.animedownloader.anime.AnimeNotFoundException;
 import com.aabid.animedownloader.anime.ServerException;
+import com.aabid.animedownloader.cli.converter.DownloadArchiveConverter;
 import com.aabid.animedownloader.cli.converter.OutputFormatterConverter;
 import com.aabid.animedownloader.cli.converter.QualitySpecConverter;
 import com.aabid.animedownloader.cli.converter.ServerSpecConverter;
+import com.aabid.animedownloader.service.animedl.AnilistValuesProvider;
+import com.aabid.animedownloader.service.animedl.ComposableValuesProvider;
+import com.aabid.animedownloader.service.animedl.DownloadArchive;
+import com.aabid.animedownloader.service.animedl.DownloadException;
+import com.aabid.animedownloader.service.animedl.DownloadRequest;
+import com.aabid.animedownloader.service.animedl.DownloadService;
+import com.aabid.animedownloader.service.animedl.EpisodeSelectionParser;
+import com.aabid.animedownloader.service.animedl.KitsuValuesProvider;
+import com.aabid.animedownloader.service.animedl.OutputNameGenerator;
+import com.aabid.animedownloader.service.animedl.PathSeparatorSanitizerValuesProvider;
+import com.aabid.animedownloader.service.animedl.ProgramServices;
+import com.aabid.animedownloader.service.animedl.ProgramServicesFactory;
+import com.aabid.animedownloader.service.animedl.QualitySpec;
+import com.aabid.animedownloader.service.animedl.ServerSpec;
+import com.aabid.animedownloader.service.animedl.SpecBasedStreamSelector;
+import com.aabid.animedownloader.service.animedl.UserDefineNameGenerator;
+import com.aabid.animedownloader.service.ffmpeg.FFmpegNotFoundException;
 import com.aabid.animedownloader.service.ytdlp.YtDlp;
 import com.aabid.animedownloader.utils.format.NewFormatter;
+import org.jspecify.annotations.NonNull;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Command(
     name = "download",
@@ -131,10 +145,7 @@ public class DownloadSubcommand extends BaseSubcommand {
         DownloadService service = new DownloadService(services);
         service.setArchive(archive);
         try {
-            AnilistValuesProvider anilistValuesProvider = new AnilistValuesProvider(services.getAnilistService());
-            KitsuValuesProvider kitsuValuesProvider = new KitsuValuesProvider(services.getKitsuService());
-            ComposableValuesProvider valuesProvider = new ComposableValuesProvider(anilistValuesProvider, kitsuValuesProvider);
-            OutputNameGenerator outputNameGenerator = new UserDefineNameGenerator(formatter, valuesProvider);
+            OutputNameGenerator outputNameGenerator = getOutputNameGenerator(services);
 
             for (int episode : episodes) {
                 DownloadRequest request = new DownloadRequest.Builder()
@@ -165,5 +176,15 @@ public class DownloadSubcommand extends BaseSubcommand {
             printError("Visit https://ffmpeg.org/download.html for installation instructions.");
         }
         return 1;
+    }
+
+    private @NonNull OutputNameGenerator getOutputNameGenerator(@NonNull ProgramServices services) {
+        AnilistValuesProvider anilistValuesProvider = new AnilistValuesProvider(services.getAnilistService());
+        KitsuValuesProvider kitsuValuesProvider = new KitsuValuesProvider(services.getKitsuService());
+        ComposableValuesProvider composableValuesProvider =
+                new ComposableValuesProvider(anilistValuesProvider, kitsuValuesProvider);
+        PathSeparatorSanitizerValuesProvider valueProvider =
+                new PathSeparatorSanitizerValuesProvider(composableValuesProvider);
+        return new UserDefineNameGenerator(formatter, valueProvider);
     }
 }
