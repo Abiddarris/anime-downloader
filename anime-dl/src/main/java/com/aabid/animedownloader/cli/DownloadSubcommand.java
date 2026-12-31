@@ -28,6 +28,7 @@ import com.aabid.animedownloader.service.animedl.DownloadException;
 import com.aabid.animedownloader.service.animedl.DownloadRequest;
 import com.aabid.animedownloader.service.animedl.DownloadService;
 import com.aabid.animedownloader.service.animedl.EpisodeSelectionParser;
+import com.aabid.animedownloader.service.animedl.InvalidCharacterSanitizerNameGenerator;
 import com.aabid.animedownloader.service.animedl.KitsuValuesProvider;
 import com.aabid.animedownloader.service.animedl.OutputNameGenerator;
 import com.aabid.animedownloader.service.animedl.PathSeparatorSanitizerValuesProvider;
@@ -185,6 +186,7 @@ public class DownloadSubcommand extends BaseSubcommand {
                 new ComposableValuesProvider(anilistValuesProvider, kitsuValuesProvider);
         PathSeparatorSanitizerValuesProvider valueProvider =
                 new PathSeparatorSanitizerValuesProvider(composableValuesProvider);
-        return new UserDefineNameGenerator(formatter, valueProvider);
+        UserDefineNameGenerator userDefineNameGenerator = new UserDefineNameGenerator(formatter, valueProvider);
+        return new InvalidCharacterSanitizerNameGenerator(userDefineNameGenerator);
     }
 }
