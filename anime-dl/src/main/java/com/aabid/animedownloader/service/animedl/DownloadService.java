@@ -42,8 +42,10 @@ import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import static java.nio.file.Files.delete;
 import static java.nio.file.Files.exists;
@@ -52,6 +54,7 @@ import static java.nio.file.Files.move;
 public class DownloadService {
 
     private static final Logger log = LoggerFactory.getLogger(DownloadService.class);
+    private static final Set<String> VIDEO_EXTENSIONS = Set.of("avi", "mkv", "mov", "mp4", "webm", "3gp");
 
     private final @NonNull OkHttpClient httpClient;
     private final @NonNull FFmpeg ffmpeg;
@@ -109,78 +112,81 @@ public class DownloadService {
         log.debug("Using quality: {}", quality);
         out.printf("Resolving stream link for '%s'%n", quality.getName());
 
-        String link = quality.getVideoStream();
+        String videoStream = quality.getVideoStream();
 
         out.printf(
             "Fetching metadata for anime %d (AniList ID), episode %d%n",
             request.getAnimeId(), request.getEpisodeId()
         );
 
-        String output = request.getOutputNameGenerator().generate(episodeInfo, selection);
-        output = output.replace("%", "%%");
-        output = output.replace(DefaultValuesProvider.TEMPORARY_YTDLP_EXT_PLACEHOLDER, "%(ext)s");
+        String rawOutput = request.getOutputNameGenerator().generate(episodeInfo, selection);
+        boolean exists = isOutputExists(rawOutput);
+        if (exists && !request.isOverwrite()) {
+            out.println("Output already exists. Skipping download.");
+            return;
+        }
 
         boolean hasFakePNGFragment = false;
         if (quality.getType() == StreamType.HLS) {
             try {
-                hasFakePNGFragment = FakePNGFragmentChecker.hasFakePNGFragment(httpClient, link, createHeaders());
+                hasFakePNGFragment = FakePNGFragmentChecker.hasFakePNGFragment(httpClient, videoStream, createHeaders());
             } catch (IOException e) {
                 out.printf("Warning: Unable to check for fake PNG fragments.%n");
             }
         }
 
+        String output = rawOutput.replace("%", "%%")
+            .replace(DefaultValuesProvider.TEMPORARY_YTDLP_EXT_PLACEHOLDER, "%(ext)s");
+
         if (request.isSimulate()) {
-            out.println("Would download: " + output.replace("%(ext)s", "<ext>"));
+            out.println("Would download: " +
+                rawOutput.replace(DefaultValuesProvider.TEMPORARY_YTDLP_EXT_PLACEHOLDER, "<ext>"));
             return;
         }
 
         out.println("Downloading video...");
 
-        Path video = invokeYtDlp(request, link, Path.of(output),
-            "Video stream download completed successfully");
-        Path audio = null;
+        Path outputPath = Path.of(output);
+        Path audio = outputPath.resolveSibling("audio-" + outputPath.getFileName());
+        Path video = outputPath.resolveSibling("video-" + outputPath.getFileName());
 
-        if (quality.getAudioStream() != null) {
+        video = invokeYtDlp(request, videoStream, video,
+            "Video stream download completed successfully");
+
+        String audioStream = quality.getAudioStream();
+        if (audioStream != null) {
             out.println("Downloading audio stream...");
             audio = invokeYtDlp(
-                request, quality.getAudioStream(),
-                video.resolveSibling("audio-" + video.getFileName()),
-                "Audio stream download completed successfully"
+                request, audioStream, audio, "Audio stream download completed successfully"
             );
         }
 
-        downloadSubtitle(episode, selection.getServer(), video);
+        Path finalOutput = getFinalOutput(video);
+        downloadSubtitle(episode, selection.getServer(), finalOutput);
 
         if (hasFakePNGFragment) {
             handleFakeFragment(video);
         }
 
-        if (audio != null) {
-            mergeAudioAndVideo(video, audio);
+        if (audioStream != null) {
+            mergeStream(video, audio);
+        } else {
+            move(video, finalOutput, StandardCopyOption.REPLACE_EXISTING);
         }
 
         archive.store(AnilistID.of(request.getAnimeId()), request.getEpisodeId());
         log.debug("Archived episode {} for anime {} (AniList ID)", request.getEpisodeId(), request.getAnimeId());
     }
 
-    private void mergeAudioAndVideo(@NonNull Path video, @NonNull Path audio) throws IOException {
-        Path tempVideo = resolveTempFileFor(video);
-        move(video, tempVideo);
-
-        out.println("Merging video and audio stream...");
-
-        try {
-            ffmpeg.mergeAudioAndVideoStream(tempVideo, audio, video);
-        } catch (FFmpegException e) {
-            try {
-                move(tempVideo, video);
-            } catch (FileAlreadyExistsException ignored) {
+    private boolean isOutputExists(String output) {
+        for (String extension : VIDEO_EXTENSIONS) {
+            Path path = Path.of(output.replace(DefaultValuesProvider.TEMPORARY_YTDLP_EXT_PLACEHOLDER, extension));
+            if (exists(path)) {
+                return true;
             }
-            throw e;
         }
 
-        delete(tempVideo);
-        delete(audio);
+        return false;
     }
 
     private void handleFakeFragment(Path video) throws IOException {
@@ -200,6 +206,25 @@ public class DownloadService {
         }
 
         delete(tempVideo);
+    }
+
+    private void mergeStream(@NonNull Path video, @NonNull Path audio) throws IOException {
+        out.println("Merging video and audio stream...");
+
+        Path finalOutput = getFinalOutput(video);
+        try {
+            ffmpeg.mergeAudioAndVideoStream(video, audio, finalOutput);
+        } catch (FFmpegException e) {
+            delete(finalOutput);
+            throw e;
+        }
+
+        delete(video);
+        delete(audio);
+    }
+
+    private static @NonNull Path getFinalOutput(@NonNull Path video) {
+        return video.resolveSibling(video.getFileName().toString().substring("video-".length()));
     }
 
     private static @NonNull Path resolveTempFileFor(Path video) {
