@@ -9,7 +9,8 @@ plugins {
     // Apply the application plugin to add support for building a CLI application in Java.
     id 'application'
     id 'com.github.jk1.dependency-license-report' version '3.1.4'
-}
+    id 'org.graalvm.buildtools.native' version '1.1.21'
+}   
 
 version = "0.10.1"
 
