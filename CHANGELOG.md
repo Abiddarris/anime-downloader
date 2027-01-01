@@ -1,4 +1,19 @@
 
+## [0.10.1] - 2027-01-01
+
+### 🐛 Bug Fixes
+
+- Don't write to archive file during simulate
+- Correct simulate output
+- Show correct IDs in metadata message
+- Omit missing anime title from output
+- Prevent yt-dlp output template injection
+- Prevent audio stream redownload after video completion
+- Prevent path separator injection in output formatting
+- Sanitize filename for FAT32 and NTFS compatibility
+- Prevent subtitles with the same language but different names from overwriting each other
+- Prevent downloads from getting stuck by limiting fragment retries to ten
+
 ## [0.10.0] - 2026-12-27
 
 ### 🚀 Features
