@@ -266,7 +266,7 @@ public class DownloadService {
         DownloadConfiguration configuration = new DownloadConfiguration.Builder()
             .setHeaders(headers)
             .setOverwrite(request.isOverwrite())
-            .setFragmentRetries(Retries.infinite())
+            .setFragmentRetries(Retries.of(10))
             .setBuffersize(1024 * 16)
             .build();
 

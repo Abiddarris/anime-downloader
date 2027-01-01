@@ -114,7 +114,7 @@ class EpisodeConstructor {
             lang = caption.lang + "." + i;
         }
 
-        usedIds.add(lang);  
+        usedIds.add(lang);
 
         return new Caption(
             caption.label, lang, caption.url, caption.format
