@@ -20,6 +20,17 @@ jar {
     }
 }
 
+graalvmNative {
+    binaries {
+        main {
+            buildArgs.add('-O2')
+            buildArgs.add('--no-fallback')
+        }
+    }
+}
+
+        
+
 dependencies {
     // Use JUnit Jupiter for testing.
     testImplementation libs.junit.jupiter
